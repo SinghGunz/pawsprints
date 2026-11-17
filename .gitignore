@@ -1,0 +1,15 @@
+# Unity
+CatMathHouse/Library/
+CatMathHouse/Temp/
+CatMathHouse/Logs/
+CatMathHouse/obj/
+CatMathHouse/UserSettings/
+CatMathHouse/.vs/
+*.csproj
+*.sln
+*.log
+
+# ไม่ได้ใช้ / ของอาจารย์
+CatMathStarter/
+gi262-2025-workshop-main/
+*.docx
