@@ -3,8 +3,8 @@ using System.IO;
 using UnityEngine;
 
 // บอทเทสต์ ทำงานเฉพาะตอนเปิดเกมแบบ:  CatMathHouse.exe -autoplay <โฟลเดอร์เก็บภาพ>
-// ทดสอบครบทุกฟีเจอร์: เมนู, คำใบ้ Dictionary, มินิเควส Queue, Pathfinding Stack + เดินตาม,
-// หัวใจ 2 ดวง (ตอบผิด 1 ครั้งยังไม่ตาย, ผิด 2 ครั้งแพ้, เข้าผิดบ้าน 2 ครั้งแพ้) แล้วเขียน PASS/FAIL ลง log
+// ทดสอบครบทุกฟีเจอร์: เมนู, บทนำสตอรี่, คำใบ้ Dictionary, มินิเควส Queue, Pathfinding Stack + เดินตาม,
+// ฉากจบสตอรี่, หัวใจ 2 ดวง, การสุ่มบ้านไม่ซ้ำรอบเดิม, แล้วเขียน PASS/FAIL ลง log
 public class AutoPlay : MonoBehaviour
 {
     string folder;
@@ -19,14 +19,14 @@ public class AutoPlay : MonoBehaviour
         AutoPlay bot = new GameObject("AutoPlay").AddComponent<AutoPlay>();
         bot.folder = i + 1 < args.Length ? args[i + 1] : "autoplay";
         Directory.CreateDirectory(bot.folder);
-        DontDestroyOnLoad(bot.gameObject); // ต้องอยู่ต่อตอนเปลี่ยนจากฉากเมนูไปฉากเกม
+        DontDestroyOnLoad(bot.gameObject);
     }
 
     IEnumerator Start()
     {
         MainMenu menu = FindAnyObjectByType<MainMenu>();
         Check(menu != null, "game opens at menu");
-        yield return new WaitForSeconds(1f); // รอจอดำจางหาย
+        yield return new WaitForSeconds(1f);
         yield return Shot("0_menu");
         menu.OpenHowTo();
         yield return new WaitForSeconds(0.4f);
@@ -40,9 +40,20 @@ public class AutoPlay : MonoBehaviour
             yield return null;
             gm = FindAnyObjectByType<GameManager>();
         }
-        yield return new WaitForSeconds(0.8f);
+        yield return new WaitForSeconds(1.8f);
 
-        // --- รอบที่ 1: เล่นผ่านทั้ง 4 ด่าน (คำใบ้ + มินิเควส + Pathfinding Stack + เดินตาม) ---
+        // ผ่านบทนำสตอรี่ 2 หน้า (น้องส้ม + คุณลุงฮูก)
+        if (gm.state == GameState.Story && gm.ui.IsDialogOpen())
+        {
+            yield return Shot("0_intro_cat");
+            gm.ui.PressContinue();
+            yield return new WaitForSeconds(2.0f);
+            yield return Shot("0_intro_owl");
+            gm.ui.PressContinue();
+        }
+        yield return new WaitForSeconds(0.6f);
+
+        // --- รอบที่ 1: เล่นผ่านทั้ง 4 ด่าน (คำใบ้ + มินิเควส + Pathfinding Stack + เดินตาม + สตอรี่) ---
         House firstHouseRound1 = gm.targetHouse;
         for (int s = 0; s < 4; s++)
         {
@@ -53,18 +64,17 @@ public class AutoPlay : MonoBehaviour
 
             yield return TalkToNpc(gm);
             Check(gm.state == GameState.Question, "question opens");
-            yield return new WaitForSeconds(1.6f); // รอข้อความพิมพ์ครบ
+            yield return new WaitForSeconds(1.6f);
             yield return Shot((s + 1) + "b_question");
 
             gm.ui.Choose(gm.question.correctIndex);
-            yield return new WaitForSeconds(2.2f); // รอข้อความคำใบ้+มินิเควสพิมพ์ครบ
+            yield return new WaitForSeconds(2.2f);
             yield return Shot((s + 1) + "c_clue");
             gm.ui.PressContinue();
 
             Check(gm.state == GameState.MiniQuest, "miniquest starts");
             Check(gm.QueueCount() == 2, "queue dequeued to 2 steps");
 
-            // เปิด Pathfinding ไปจุดมินิเควส (ฟรี)
             gm.RequestPathfinding();
             Check(gm.PathCount() > 0, "miniquest path stack non-empty");
             yield return new WaitForSeconds(0.5f);
@@ -72,7 +82,6 @@ public class AutoPlay : MonoBehaviour
 
             if (s == 0)
             {
-                // ด่าน 1: ทดสอบเดินอัตโนมัติตาม Stack จริงๆ!
                 gm.StartAutoWalk();
                 float t = 0;
                 while ((gm.cat.IsAutoWalking() || gm.PathCount() > 0) && t < 8f)
@@ -88,7 +97,6 @@ public class AutoPlay : MonoBehaviour
                 yield return InteractQuest(gm);
             }
 
-            // ถ้าเปิดกล่องปริศนาจะมีหน้าต่างข้อความคำใบ้เสริม
             if (gm.ui.IsDialogOpen())
             {
                 yield return new WaitForSeconds(1.8f);
@@ -99,7 +107,6 @@ public class AutoPlay : MonoBehaviour
             Check(gm.state == GameState.GoToHouse, "go to house after miniquest");
             Check(gm.QueueCount() == 1, "queue dequeued to 1 step");
 
-            // ด่าน 1 และ 4: ทดสอบเข็มทิศนำทางบ้านด้วย House.FindPathFrom() (ใช้ครบ 2/2)
             if (s == 0 || s == 3)
             {
                 gm.RequestPathfinding();
@@ -109,24 +116,30 @@ public class AutoPlay : MonoBehaviour
             }
 
             yield return EnterHouse(gm, gm.targetHouse);
+
+            // ผ่านข้อความความทรงจำหลังเข้าบ้านถูก (หรือฉากจบด่าน 4)
+            if (gm.ui.IsDialogOpen())
+            {
+                yield return new WaitForSeconds(1.8f);
+                if (s == 3) yield return Shot("5_ending_story");
+                gm.ui.PressContinue();
+            }
         }
 
         Check(gm.state == GameState.Win, "win after main house");
         Check(gm.compassLeft == 0, "used 2 compass charges");
-        yield return new WaitForSeconds(0.8f);
-        yield return Shot("5_confetti");
         yield return WaitOverlay(gm);
         yield return new WaitForSeconds(0.5f);
         yield return Shot("5_win");
 
-        // --- รอบที่ 2: ทดสอบหัวใจ 2 ดวง (ตอบผิด 1 ครั้งเหลือ 1 หัวใจ -> ตอบผิดครั้งที่ 2 แพ้) ---
+        // --- รอบที่ 2: ทดสอบหัวใจ 2 ดวง + สุ่มบ้านไม่ซ้ำหลังเดิม ---
         gm.ui.PressOverlayButton();
         Check(gm.hp == 2, "hp resets to 2");
         Check(gm.targetHouse != firstHouseRound1, "replay randomizes different first house");
         yield return TalkToNpc(gm);
         gm.ui.Choose((gm.question.correctIndex + 1) % 4);
         Check(gm.hp == 1, "wrong #1 reduces hp to 1");
-        yield return new WaitForSeconds(1.2f);
+        yield return new WaitForSeconds(1.4f);
         yield return Shot("6_wrong_hp1");
         gm.ui.PressContinue();
         Check(gm.state == GameState.Question, "still in question with 1 hp left");
@@ -140,7 +153,7 @@ public class AutoPlay : MonoBehaviour
         yield return new WaitForSeconds(0.5f);
         yield return Shot("7_gameover");
 
-        // --- รอบที่ 3: ทดสอบเข้าผิดบ้าน 2 ครั้ง (ครั้งที่ 1 เหลือ 1 หัวใจ, ครั้งที่ 2 แพ้) ---
+        // --- รอบที่ 3: ทดสอบเข้าผิดบ้าน 2 ครั้ง ---
         gm.ui.PressOverlayButton();
         yield return TalkToNpc(gm);
         gm.ui.Choose(gm.question.correctIndex);
@@ -155,7 +168,6 @@ public class AutoPlay : MonoBehaviour
         Check(gm.hp == 0 && gm.state == GameState.GameOver, "wrong house #2 = game over");
         yield return WaitOverlay(gm);
 
-        // กลับเมนูหลัก
         gm.ui.GoToMenu();
         float wait = 0;
         while (FindAnyObjectByType<MainMenu>() == null && wait < 5)

@@ -6,11 +6,13 @@ using UnityEngine.UI;
 public class UIManager : MonoBehaviour
 {
     public GameManager gm;
+    public AudioPanel audioPanel;
 
     [Header("HUD")]
     public TMP_Text stageText;
     public TMP_Text queueText;
     public TMP_Text clueText;
+    public GameObject toastPanel;
     public TMP_Text toastText;
     public TMP_Text timeText;
     public Image flashImage;     // จอแดงแว้บตอนตอบผิด
@@ -26,6 +28,7 @@ public class UIManager : MonoBehaviour
     [Header("Dialog")]
     public GameObject dialogPanel;
     public Image portraitImage;
+    public Sprite catPortrait;
     public Sprite owlPortrait;
     public Sprite boxPortrait;
     public TMP_Text nameText;
@@ -51,11 +54,11 @@ public class UIManager : MonoBehaviour
     float typeStart;             // เวลาเริ่มพิมพ์ข้อความทีละตัว
     float flashAlpha;
 
-    void Start()
+    void Awake()
     {
         for (int i = 0; i < choiceButtons.Length; i++)
         {
-            int index = i; // ต้อง copy ไว้ก่อน ไม่งั้นทุกปุ่มจะได้ค่า i ตัวสุดท้าย
+            int index = i;
             choiceButtons[i].onClick.AddListener(() => Choose(index));
         }
         overlayButton.onClick.AddListener(PressOverlayButton);
@@ -63,18 +66,24 @@ public class UIManager : MonoBehaviour
         if (pathButton != null) pathButton.onClick.AddListener(() => gm.RequestPathfinding());
         dialogPanel.SetActive(false);
         overlayPanel.SetActive(false);
+        if (toastPanel != null) toastPanel.SetActive(false);
     }
 
     void Update()
     {
-        if (toastText.text != "" && Time.time > toastTime) toastText.text = "";
+        if (toastText.text != "" && Time.time > toastTime)
+        {
+            toastText.text = "";
+            if (toastPanel != null) toastPanel.SetActive(false);
+        }
 
-        // จอแดงค่อยๆ จางหาย
         flashAlpha = Mathf.MoveTowards(flashAlpha, 0, Time.deltaTime * 1.5f);
         flashImage.color = new Color(flashImage.color.r, flashImage.color.g, flashImage.color.b, flashAlpha);
 
-        // ข้อความในกล่องคุยค่อยๆ ขึ้นทีละตัว (75 ตัวต่อวินาที)
         bodyText.maxVisibleCharacters = (int)((Time.time - typeStart) * 75);
+
+        // ถ้าเปิดแผงปรับเสียงอยู่ ปล่อยให้ AudioPanel จัดการ Esc ก่อน
+        if (audioPanel != null && audioPanel.IsOpen()) return;
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -101,14 +110,12 @@ public class UIManager : MonoBehaviour
             }
             else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.E))
             {
-                // ถ้ายังพิมพ์ไม่จบ กดครั้งแรกให้ข้อความขึ้นครบก่อน
                 if (bodyText.maxVisibleCharacters < bodyText.textInfo.characterCount) typeStart = -100;
                 else PressContinue();
             }
             return;
         }
 
-        // คีย์ลัดระหว่างเดินบนแมพ: P = เปิดนำทาง Pathfinding, Space = เดินตาม Stack
         if (Time.frameCount == closeFrame) return;
         if (Input.GetKeyDown(KeyCode.P)) gm.RequestPathfinding();
         if (Input.GetKeyDown(KeyCode.Space)) gm.StartAutoWalk();
@@ -116,11 +123,10 @@ public class UIManager : MonoBehaviour
 
     public bool IsDialogOpen()
     {
-        return dialogPanel.activeSelf || overlayPanel.activeSelf;
+        bool audioOpen = audioPanel != null && audioPanel.IsOpen();
+        return dialogPanel.activeSelf || overlayPanel.activeSelf || audioOpen;
     }
 
-    // วรรณยุกต์ที่อยู่บนสระบน (เช่น ที่, เริ่ม, เพื่อ) จะทับกับสระจนมองไม่เห็น
-    // เลยใช้ tag <voffset> ของ TextMeshPro ยกวรรณยุกต์ขึ้นไปเอง
     public static string FixThai(string s)
     {
         string upperVowels = "ัิีึื็";
@@ -160,16 +166,19 @@ public class UIManager : MonoBehaviour
         if (pathButton != null)
         {
             Image img = pathButton.GetComponent<Image>();
-            if (img != null) img.color = activeStyle ? new Color(0.95f, 0.62f, 0.3f) : new Color(0.55f, 0.5f, 0.45f);
+            if (img != null) img.color = activeStyle ? new Color(0.98f, 0.68f, 0.32f) : new Color(0.52f, 0.5f, 0.45f);
         }
         if (pathStatusText != null) pathStatusText.text = FixThai(statusLine);
     }
 
     public void Toast(string msg)
     {
+        if (toastPanel != null) toastPanel.SetActive(true);
         toastText.text = FixThai(msg);
         toastTime = Time.time + 2.8f;
-        toastText.GetComponent<UIPop>().Play();
+        GameObject popTarget = toastPanel != null ? toastPanel : toastText.gameObject;
+        UIPop pop = popTarget.GetComponent<UIPop>();
+        if (pop != null) pop.Play();
     }
 
     public void SetTime(string time)
@@ -209,7 +218,11 @@ public class UIManager : MonoBehaviour
         dialogPanel.SetActive(true);
         openFrame = Time.frameCount;
         if (portraitImage != null)
-            portraitImage.sprite = (speaker.Contains("กล่อง") && boxPortrait != null) ? boxPortrait : owlPortrait;
+        {
+            if (speaker.Contains("น้องส้ม") && catPortrait != null) portraitImage.sprite = catPortrait;
+            else if (speaker.Contains("กล่อง") && boxPortrait != null) portraitImage.sprite = boxPortrait;
+            else portraitImage.sprite = owlPortrait;
+        }
         nameText.text = FixThai(speaker);
         bodyText.text = FixThai(text);
         bodyText.maxVisibleCharacters = 0;

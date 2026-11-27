@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// หน้าเมนูหลัก: เริ่มเล่น / วิธีเล่น / ออกจากเกม
+// หน้าเมนูหลัก: เริ่มเล่น / วิธีเล่น / ตั้งค่าเสียง / ออกจากเกม
 public class MainMenu : MonoBehaviour
 {
     public Button playButton;
@@ -10,6 +10,7 @@ public class MainMenu : MonoBehaviour
     public Button quitButton;
     public Button closeHowToButton;
     public GameObject howToPanel;
+    public AudioPanel audioPanel;
     public RectTransform catImage;
     public Image owlImage;
     public Sprite[] owlFrames;
@@ -23,7 +24,6 @@ public class MainMenu : MonoBehaviour
         closeHowToButton.onClick.AddListener(CloseHowTo);
         howToPanel.SetActive(false);
 
-        // โชว์สถิติเวลาเร็วที่สุดที่เคยเล่นได้
         float best = PlayerPrefs.GetFloat("bestTime", 0);
         if (best > 0) bestText.text = UIManager.FixThai("สถิติเร็วที่สุด  " + GameManager.TimeText(best));
         else bestText.text = "";
@@ -31,10 +31,17 @@ public class MainMenu : MonoBehaviour
 
     void Update()
     {
-        // แมวกระโดดเบาๆ นกฮูกกระพือปีก หน้าเมนูจะได้ไม่นิ่งเกินไป
-        float y = Mathf.Abs(Mathf.Sin(Time.time * 3f)) * 14f;
-        catImage.anchoredPosition = new Vector2(catImage.anchoredPosition.x, -90 + y);
-        owlImage.sprite = owlFrames[(int)(Time.time * 2) % owlFrames.Length];
+        if (catImage != null)
+        {
+            float y = Mathf.Abs(Mathf.Sin(Time.time * 3f)) * 14f;
+            catImage.anchoredPosition = new Vector2(catImage.anchoredPosition.x, -90 + y);
+        }
+        if (owlImage != null && owlFrames != null && owlFrames.Length > 0)
+        {
+            owlImage.sprite = owlFrames[(int)(Time.time * 2) % owlFrames.Length];
+        }
+
+        if (audioPanel != null && audioPanel.IsOpen()) return;
 
         if (howToPanel.activeSelf)
         {
