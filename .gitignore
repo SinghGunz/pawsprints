@@ -9,7 +9,9 @@ CatMathHouse/.vs/
 *.sln
 *.log
 
-# ไม่ได้ใช้ / ของอาจารย์
+# ไม่ได้ใช้ / ของอาจารย์ / ไฟล์ zip สำหรับอัปโหลด itch.io
 CatMathStarter/
 gi262-2025-workshop-main/
 *.docx
+Build_Windows.zip
+Build_WebGL.zip
