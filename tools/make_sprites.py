@@ -275,6 +275,114 @@ def butterfly(open_wings):
     return small(rows, {'p': (250, 150, 200), 'w': (255, 230, 120), 'k': (60, 40, 40)})
 
 
+# ---------- mini-quest & HUD sprites ----------
+def quest_key():
+    rows = [
+        "................",
+        ".....kkkkk......",
+        "....kYYYYYk.....",
+        "...kYYkkkYYk....",
+        "...kYk...kYk....",
+        "...kYYkkkYYk....",
+        "....kYYYYYk.....",
+        ".....kkYkk......",
+        "......kYk.......",
+        "......kYkkk.....",
+        "......kYYYk.....",
+        "......kYkkk.....",
+        "......kYkk......",
+        "......kYYk......",
+        "......kkkk......",
+        "................",
+    ]
+    return small(rows, {'k': (70, 45, 20), 'Y': (255, 212, 64)})
+
+
+def quest_fish():
+    rows = [
+        "................",
+        "................",
+        "................",
+        "......kkkkkk....",
+        "....kkbbbbbbkk..",
+        "..kkbllbbbbwbbk.",
+        ".kbbllbbbbbebbk.",
+        ".kbbbbbbbbbbbbk.",
+        "kkbbbbbbbbbbbbk.",
+        "kbbbkkbbbbbbbkk.",
+        ".kbb..kkkkkkk...",
+        "..kk............",
+        "................",
+        "................",
+        "................",
+        "................",
+    ]
+    return small(rows, {
+        'k': (35, 50, 75),
+        'b': (100, 175, 235),
+        'l': (175, 225, 255),
+        'w': (255, 255, 255),
+        'e': (20, 25, 35),
+    })
+
+
+def quest_box():
+    rows = [
+        "................",
+        "..kkkkkkkkkkkk..",
+        ".kYYYYYYYYYYYYk.",
+        ".kYbbbbbbbbbbYk.",
+        ".kYbYYbYYbYYbYk.",
+        ".kkkkkkkkkkkkkk.",
+        ".kYbbkYYYYkbbYk.",
+        ".kYbbkYkkYkbbYk.",
+        ".kYbbkkbbYkbbYk.",
+        ".kYbbbbkYYkbbYk.",
+        ".kYbbbbkYkkbbYk.",
+        ".kYbbbbkkbbbbYk.",
+        ".kYbbbbkYkbbbYk.",
+        ".kYYYYYYYYYYYYk.",
+        "..kkkkkkkkkkkk..",
+        "................",
+    ]
+    return small(rows, {'k': (59, 36, 23), 'b': (165, 105, 55), 'Y': (255, 212, 64)})
+
+
+def heart_hud(full):
+    rows = [
+        "..kkk...kkk..",
+        ".krrrk.krrrk.",
+        "krwrrrkrrrrrk",
+        "krrrrrrrrrrrk",
+        "krrrrrrrrrrrk",
+        ".krrrrrrrrrk.",
+        "..krrrrrrrk..",
+        "...krrrrrk...",
+        "....krrrk....",
+        ".....krk.....",
+        "......k......",
+    ]
+    if full:
+        pal = {'k': (70, 20, 30), 'r': (235, 65, 95), 'w': (255, 205, 215)}
+    else:
+        pal = {'k': (65, 65, 75), 'r': (115, 115, 128), 'w': (145, 145, 158)}
+    return small(rows, pal)
+
+
+def path_dot():
+    rows = [
+        "...kkkk...",
+        "..kYYYYk..",
+        ".kYYwwYYk.",
+        "kYYwwwwYYk",
+        "kYYwwwwYYk",
+        ".kYYwwYYk.",
+        "..kYYYYk..",
+        "...kkkk...",
+    ]
+    return small(rows, {'k': (120, 75, 20), 'Y': (255, 215, 70), 'w': (255, 250, 210)})
+
+
 def small(rows, pal):
     img = Image.new('RGBA', (len(rows[0]), len(rows)), (0, 0, 0, 0))
     for y, r in enumerate(rows):
@@ -308,6 +416,9 @@ def build_all():
     s['fx_star'], s['fx_heart'], s['fx_dust'] = star(), heart(), dust()
     s['fx_smoke'], s['fx_confetti'] = smoke(), confetti()
     s['butterfly_0'], s['butterfly_1'] = butterfly(True), butterfly(False)
+    s['quest_key'], s['quest_fish'], s['quest_box'] = quest_key(), quest_fish(), quest_box()
+    s['heart_full'], s['heart_empty'] = heart_hud(True), heart_hud(False)
+    s['path_dot'] = path_dot()
     return s
 
 

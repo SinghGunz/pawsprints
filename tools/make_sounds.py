@@ -78,6 +78,8 @@ def build(out):
     save(os.path.join(out, 'wrong.wav'), tone(200, 0.18, 0.3, 'square', -60) + tone(140, 0.3, 0.3, 'square', -60))
     save(os.path.join(out, 'door.wav'), tone(220, 0.06, 0.3, 'noise') + rest(0.05) + tone(220, 0.06, 0.3, 'noise') + melody([79, 84], 0.1, 'triangle', 0.35))
     save(os.path.join(out, 'win.wav'), melody([72, 72, 72, 76, None, 74, 77, 79, 84, 84], 0.11, 'square', 0.25))
+    save(os.path.join(out, 'quest.wav'), melody([76, 79, 84], 0.07, 'triangle', 0.3))
+    save(os.path.join(out, 'compass.wav'), melody([69, 76], 0.08, 'triangle', 0.25))
     save(os.path.join(out, 'music.wav'), music())
     print('sounds ->', out)
 
