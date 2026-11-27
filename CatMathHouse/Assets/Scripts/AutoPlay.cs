@@ -43,6 +43,7 @@ public class AutoPlay : MonoBehaviour
         yield return new WaitForSeconds(0.8f);
 
         // --- รอบที่ 1: เล่นผ่านทั้ง 4 ด่าน (คำใบ้ + มินิเควส + Pathfinding Stack + เดินตาม) ---
+        House firstHouseRound1 = gm.targetHouse;
         for (int s = 0; s < 4; s++)
         {
             Check(gm.state == GameState.FindNpc, "stage " + (s + 1) + " npc appears");
@@ -121,6 +122,7 @@ public class AutoPlay : MonoBehaviour
         // --- รอบที่ 2: ทดสอบหัวใจ 2 ดวง (ตอบผิด 1 ครั้งเหลือ 1 หัวใจ -> ตอบผิดครั้งที่ 2 แพ้) ---
         gm.ui.PressOverlayButton();
         Check(gm.hp == 2, "hp resets to 2");
+        Check(gm.targetHouse != firstHouseRound1, "replay randomizes different first house");
         yield return TalkToNpc(gm);
         gm.ui.Choose((gm.question.correctIndex + 1) % 4);
         Check(gm.hp == 1, "wrong #1 reduces hp to 1");

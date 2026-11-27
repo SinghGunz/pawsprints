@@ -50,6 +50,13 @@ public class GameManager : MonoBehaviour
     int currentClueIndex = 0;
     bool houseGuidedThisStage = false;
     List<GameObject> pathMarkers = new List<GameObject>();
+    House lastFirstHouse = null;
+
+    void Awake()
+    {
+        // สุ่ม seed ใหม่ทุกครั้งที่เปิดเกม (แก้ปัญหา WebGL/Windows สุ่มได้ลำดับเดิมซ้ำ)
+        Random.InitState(System.Guid.NewGuid().GetHashCode() ^ System.Environment.TickCount);
+    }
 
     void Start()
     {
@@ -82,7 +89,7 @@ public class GameManager : MonoBehaviour
     public int QueueCount() { return questQueue.Count; }
     public int PathCount() { return currentPath.Count; }
 
-    // จับคู่บ้านแต่ละหลังกับชุดคำใบ้ 3 ประโยคไว้ใน Dictionary
+    // จับคู่บ้านแต่ละหลังกับชุดปริศนาคำใบ้ 3 ประโยคไว้ใน Dictionary (ไม่บอกชื่อสีและไม่บอกทิศตรงๆ)
     void BuildClueBank()
     {
         clueBank.Clear();
@@ -95,36 +102,36 @@ public class GameManager : MonoBehaviour
             {
                 clueBank[h] = new[]
                 {
-                    "หลังคาสีแดงสด เหมือนลูกแอปเปิ้ลสุก",
-                    "บ้านผนังสีขาวเรียบ อยู่ฝั่งซ้ายบนของหมู่บ้าน",
-                    "บ้านหลังเล็กฝั่งบน ที่ผนังไม่ได้ก่ออิฐ"
+                    "หลังคาสีเหมือนผลแอปเปิ้ลสุกและหัวใจดวงน้อย",
+                    "บ้านหลังเล็กที่ผนังขาวสะอาดราวกับก้อนเมฆ ไม่ใช่อิฐและไม่ใช่ไม้",
+                    "หลังคาร้อนแรงดั่งเปลวไฟ แต่หน้าต่างสีใสเย็นตา"
                 };
             }
             else if (h.displayName.Contains("ฟ้า"))
             {
                 clueBank[h] = new[]
                 {
-                    "หลังคาสีฟ้า เหมือนท้องฟ้าในวันแดดใส",
-                    "บ้านผนังก่ออิฐสีส้มอ่อน อยู่ฝั่งขวาบนของหมู่บ้าน",
-                    "บ้านหลังเล็กฝั่งบน ที่หลังคาสีเย็นตากว่าเพื่อน"
+                    "บ้านที่ผนังเรียงซ้อนกันเป็นก้อนดินเผาทีละชั้นอย่างแข็งแรง",
+                    "หลังคาสีเดียวกับน้ำทะเลและท้องฟ้ายามบ่าย",
+                    "บ้านหลังเดียวในหมู่บ้านที่ก่อผนังด้วยก้อนอิฐทั้งหลัง"
                 };
             }
             else if (h.displayName.Contains("ฟาง"))
             {
                 clueBank[h] = new[]
                 {
-                    "กระท่อมหลังคาสีเหลืองทอง มุงด้วยฟางแสนอบอุ่น",
-                    "บ้านผนังไม้สีน้ำตาล อยู่ฝั่งซ้ายล่างของหมู่บ้าน",
-                    "บ้านหลังเล็กฝั่งล่าง ที่อยู่ตรงข้ามบ้านหลังใหญ่"
+                    "หลังคาสีเดียวกับรวงข้าวสุกและแสงแดดยามเช้า",
+                    "กลิ่นไม้ธรรมชาติโชยมาจากแผ่นไม้เรียงตัวบนผนังบ้านหลังนี้",
+                    "หลังเล็กแสนอบอุ่น ราวกับกระท่อมกลางทุ่งนา"
                 };
             }
             else
             {
                 clueBank[h] = new[]
                 {
-                    "บ้านหลังใหญ่ที่สุด หลังคาสีม่วง มีปล่องไฟควันลอย",
-                    "บ้านของเจ้าแมวเหมียว มีป้ายสีเหลืองเหนือประตู",
-                    "บ้านหลังคาสีม่วงสดใส อยู่ฝั่งขวาล่างของหมู่บ้าน"
+                    "บ้านที่กำลังก่อไฟอุ่นๆ จนมีกลุ่มควันสีขาวลอยขึ้นฟ้า",
+                    "บ้านที่แขวนป้ายสัญลักษณ์สีทองไว้เหนือประตูต้อนรับเจ้าเหมียว",
+                    "หลังคาสีเดียวกับดอกลาเวนเดอร์และพวงองุ่นสุก กว้างใหญ่กว่าทุกหลัง"
                 };
             }
         }
@@ -146,17 +153,23 @@ public class GameManager : MonoBehaviour
         NextStage();
     }
 
-    // สุ่มลำดับบ้าน 3 หลังแรก (Fisher-Yates) แล้ว Enqueue บ้านหลักสีม่วงปิดท้ายเสมอ
+    // สุ่มลำดับบ้าน 3 หลังแรก (Fisher-Yates) แล้ว Enqueue บ้านหลักปิดท้ายเสมอ
     void MakeRoute()
     {
         List<House> list = new List<House>(normalHouses);
-        for (int i = list.Count - 1; i > 0; i--)
+        // สุ่มใหม่ถ้าบ้านหลังแรกซ้ำกับรอบที่แล้ว จะได้รู้สึกหลากหลายทุกรอบ
+        for (int tries = 0; tries < 5; tries++)
         {
-            int j = Random.Range(0, i + 1);
-            House temp = list[i];
-            list[i] = list[j];
-            list[j] = temp;
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                House temp = list[i];
+                list[i] = list[j];
+                list[j] = temp;
+            }
+            if (list.Count <= 1 || list[0] != lastFirstHouse) break;
         }
+        if (list.Count > 0) lastFirstHouse = list[0];
 
         route.Clear();
         foreach (House h in list) route.Enqueue(h);
