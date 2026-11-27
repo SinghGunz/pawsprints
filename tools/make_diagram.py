@@ -91,34 +91,41 @@ CLASSES = [
       "+ float gravity, spin, grow, life"],
      ["- Update() : move, fade, destroy"]),
 
-    ("SoundManager", "Dictionary cache", 690, 935, 290,
+    ("SoundManager", "Dictionary cache", 665, 935, 315,
      ["- AudioSource sfx, music",
-      "- Dictionary<string, AudioClip> clips"],
-     ["+ static Play(name, volume)"]),
+      "- Dictionary<string, AudioClip> clips",
+      "+ float bgmVolume, sfxVolume / muted"],
+     ["+ static Play(name, volume)",
+      "+ static SetBgm / SetSfx / ToggleMute"]),
 
-    ("Fader", "", 1020, 935, 250,
+    ("AudioPanel", "", 1020, 935, 250,
+     ["+ Slider bgmSlider, sfxSlider",
+      "+ Button toggleButton, muteButton"],
+     ["+ TogglePanel() / Refresh()"]),
+
+    ("Fader", "", 1015, 1185, 255,
      ["- float alpha / - string nextScene"],
      ["+ static LoadScene(name)"]),
 
-    ("UIPop", "", 20, 1185, 230,
+    ("UIPop", "", 20, 1185, 180,
      ["+ float delay, duration"],
      ["+ Play()"]),
 
-    ("ButtonBounce", "", 275, 1185, 230,
+    ("ButtonBounce", "", 215, 1185, 210,
      ["- float targetScale"],
-     ["+ OnPointerEnter / Exit / Click"]),
+     ["+ OnPointerEnter / Exit"]),
 
-    ("Bob", "", 530, 1185, 220,
+    ("Bob", "", 440, 1185, 180,
      ["+ float height, speed"],
      ["- Update() : sin wave"]),
 
-    ("Butterfly", "", 775, 1185, 235,
+    ("Butterfly", "", 635, 1185, 180,
      ["+ Sprite[] frames"],
      ["- NewTarget()"]),
 
-    ("Chimney", "", 1035, 1185, 235,
+    ("Chimney", "", 830, 1185, 170,
      ["+ float interval"],
-     ["- Update() : spawn smoke"]),
+     ["- Update() : smoke"]),
 ]
 
 # from, to, label, kind  (kind: inherit | assoc)
@@ -136,6 +143,7 @@ LINKS = [
     ("Effects", "Particle", "creates", "assoc"),
     ("GameManager", "Effects", "uses", "assoc"),
     ("GameManager", "SoundManager", "uses", "assoc"),
+    ("AudioPanel", "SoundManager", "controls", "assoc"),
 ]
 
 FILL = {

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en-us">
   <head>
     <meta charset="utf-8">
@@ -114,7 +114,7 @@
 
 
       } else {
-        // Desktop style: keep exact 16:9 aspect ratio so HUD never overlaps on itch.io or local browser
+        // Desktop style: Render the game canvas container in a window that can be maximized to fullscreen:
         fullscreenContainer.style.width = "min(100vw, calc((100vh - 38px) * 16 / 9))";
         fullscreenContainer.style.height = "min(calc(100vh - 38px), calc(100vw * 9 / 16))";
       }
