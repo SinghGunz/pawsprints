@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class Cat : MonoBehaviour
@@ -15,6 +16,9 @@ public class Cat : MonoBehaviour
     bool isMoving = false;
     int frame = 0;
     float squash = 0;             // ตอนลงพื้นตัวจะแบนนิดนึงแล้วเด้งกลับ
+
+    Stack<Vector2Int> autoPath;   // เส้นทางจาก Pathfinding (Pop ออกมาเดินทีละก้าว)
+    Vector2 autoEndFace = Vector2.up;
 
     void Start()
     {
@@ -40,6 +44,15 @@ public class Cat : MonoBehaviour
                 isMoving = false;
                 body.localPosition = Vector3.zero;
                 squash = 1;
+
+                // เดินตาม Stack จนครบทุกก้าวแล้ว หันหน้าเข้าหาเป้าหมายรอให้กด E
+                if (autoPath != null && autoPath.Count == 0)
+                {
+                    autoPath = null;
+                    facing = autoEndFace;
+                    UpdateSprite();
+                    gm.OnAutoWalkFinished();
+                }
             }
             return;
         }
@@ -48,6 +61,7 @@ public class Cat : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.E))
         {
+            StopAutoWalk();
             TryInteract();
             return;
         }
@@ -60,22 +74,71 @@ public class Cat : MonoBehaviour
 
         if (dir != Vector2.zero)
         {
+            StopAutoWalk(); // กดเดินเองจะหยุดโหมดเดินตาม Stack ทันที
             facing = dir;
             Vector3 next = transform.position + (Vector3)dir;
-            // ถ้าช่องข้างหน้าไม่มี collider (ต้นไม้, บ้าน, หิน, NPC) ถึงจะเดินได้
+            // ถ้าช่องข้างหน้าไม่มี collider (ต้นไม้, บ้าน, หิน, NPC, มินิเควส) ถึงจะเดินได้
             if (Physics2D.OverlapPoint(next) == null)
             {
-                targetPos = next;
-                isMoving = true;
-                frame = 1 - frame;
-                SoundManager.Play("step", 0.5f);
-                Effects.instance.Dust(transform.position);
+                StartStep(next);
+                gm.OnCatManualStep(Vector2Int.RoundToInt(next));
             }
             UpdateSprite();
+            return;
+        }
+
+        // โหมดเดินอัตโนมัติ: Pop พิกัดก้าวถัดไปออกจาก Stack ทีละช่อง
+        if (autoPath != null && autoPath.Count > 0)
+        {
+            Vector2Int nextCell = autoPath.Pop();
+            Vector3 next = new Vector3(nextCell.x, nextCell.y, 0);
+            Vector2 stepDir = next - transform.position;
+            if (stepDir.sqrMagnitude > 0.01f && Physics2D.OverlapPoint(next) == null)
+            {
+                facing = new Vector2(Mathf.Clamp(Mathf.Round(stepDir.x), -1, 1), Mathf.Clamp(Mathf.Round(stepDir.y), -1, 1));
+                StartStep(next);
+                UpdateSprite();
+                gm.OnPathStepPopped();
+            }
+            else
+            {
+                StopAutoWalk();
+            }
         }
     }
 
-    // กด E: เช็คของที่อยู่ช่องตรงหน้าแมว
+    void StartStep(Vector3 next)
+    {
+        targetPos = next;
+        isMoving = true;
+        frame = 1 - frame;
+        SoundManager.Play("step", 0.5f);
+        Effects.instance.Dust(transform.position);
+    }
+
+    // สั่งให้แมวเดินตามเส้นทางที่เก็บใน Stack
+    public void FollowPath(Stack<Vector2Int> path, Vector2 endFace)
+    {
+        autoPath = path;
+        autoEndFace = endFace;
+    }
+
+    public void StopAutoWalk()
+    {
+        autoPath = null;
+    }
+
+    public bool IsAutoWalking()
+    {
+        return autoPath != null && autoPath.Count > 0;
+    }
+
+    public Vector2Int GridPos()
+    {
+        return Vector2Int.RoundToInt(isMoving ? targetPos : transform.position);
+    }
+
+    // กด E: เช็คของที่อยู่ช่องตรงหน้าแมว (Identity = บ้าน, NPC, หรือมินิเควส)
     public void TryInteract()
     {
         Vector3 front = transform.position + (Vector3)facing;
@@ -88,6 +151,7 @@ public class Cat : MonoBehaviour
 
     public void Teleport(Vector3 pos, Vector2 face)
     {
+        StopAutoWalk();
         transform.position = pos;
         targetPos = pos;
         isMoving = false;

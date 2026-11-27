@@ -2,36 +2,65 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum GameState { Title, FindNpc, Question, GoToHouse, GameOver, Win }
+public enum GameState { FindNpc, Question, MiniQuest, GoToHouse, GameOver, Win }
+public enum QuestStep { TalkNpc, DoMiniQuest, EnterHouse }
 
 public class GameManager : MonoBehaviour
 {
     [Header("Objects in scene")]
     public Cat cat;
     public NPC npc;
+    public QuestObject questObject;
     public UIManager ui;
     public Transform catStart;
     public House[] normalHouses;   // บ้าน 3 หลังที่สุ่มลำดับ
-    public House mainHouse;       // บ้านหลัก อยู่ลำดับสุดท้ายเสมอ
+    public House mainHouse;        // บ้านหลักสีม่วง อยู่ลำดับสุดท้ายเสมอ
+
+    [Header("Sprites")]
+    public Sprite keySprite;
+    public Sprite fishSprite;
+    public Sprite boxSprite;
+    public Sprite pathDotSprite;
+
+    [Header("Game Rules")]
+    public int maxHp = 2;          // หัวใจ 2 ดวง ผิดลด 1 หมดค่อย Game Over
+    public int maxCompass = 2;     // เข็มทิศนำทางบ้าน [P] ใช้ได้ 2 ครั้งต่อเกม (มินิเควสฟรี)
 
     public GameState state;
     public int stage = 0;          // 0 - 3
+    public int hp = 2;
+    public int compassLeft = 2;
     public House targetHouse;
     public MathQuestion question;
-    public float playTime = 0;     // เวลาที่ใช้เล่นรอบนี้ (วินาที)
+    public string currentClue = "";
+    public float playTime = 0;
 
+    // --- 4 โครงสร้างข้อมูลหลักที่ขับเคลื่อนเกม ---
+    // 1. Queue<House>: ลำดับบ้าน 3 หลังสุ่ม + บ้านหลักสีม่วงท้ายคิว (FIFO ไม่ซ้ำเดิม)
     Queue<House> route = new Queue<House>();
+    // 2. Queue<QuestStep>: คิวขั้นตอนในแต่ละด่าน (คุยคุณนกฮูก -> มินิเควส -> เข้าบ้าน)
+    Queue<QuestStep> questQueue = new Queue<QuestStep>();
+    // 3. Dictionary<House, string[]>: คลังคำใบ้ของแต่ละบ้าน (ค้นหา O(1) ไม่บอกชื่อตรงๆ)
+    Dictionary<House, string[]> clueBank = new Dictionary<House, string[]>();
+    // 4. Stack<Vector2Int>: เส้นทางจาก Pathfinding ใน House (LIFO Pop ออกมาเดินทีละก้าว)
+    Stack<Vector2Int> currentPath = new Stack<Vector2Int>();
+
+    Queue<QuestKind> miniQuestPool = new Queue<QuestKind>();
+    QuestKind pendingQuestKind;
+    int currentClueIndex = 0;
+    bool houseGuidedThisStage = false;
+    List<GameObject> pathMarkers = new List<GameObject>();
 
     void Start()
     {
-        // กดเริ่มเล่นมาจากหน้าเมนูแล้ว เข้าฉากนี้ก็เริ่มเกมได้เลย
+        BuildClueBank();
         StartGame();
     }
 
     void Update()
     {
-        // นับเวลาเฉพาะตอนกำลังเล่น
-        if (state == GameState.FindNpc || state == GameState.Question || state == GameState.GoToHouse)
+        if (state == GameState.FindNpc || state == GameState.Question
+            || state == GameState.MiniQuest || state == GameState.GoToHouse)
         {
             playTime += Time.deltaTime;
             ui.SetTime(TimeText(playTime));
@@ -47,19 +76,77 @@ public class GameManager : MonoBehaviour
     public bool CanMove()
     {
         if (ui.IsDialogOpen()) return false;
-        return state == GameState.FindNpc || state == GameState.GoToHouse;
+        return state == GameState.FindNpc || state == GameState.MiniQuest || state == GameState.GoToHouse;
+    }
+
+    public int QueueCount() { return questQueue.Count; }
+    public int PathCount() { return currentPath.Count; }
+
+    // จับคู่บ้านแต่ละหลังกับชุดคำใบ้ 3 ประโยคไว้ใน Dictionary
+    void BuildClueBank()
+    {
+        clueBank.Clear();
+        List<House> all = new List<House>(normalHouses);
+        all.Add(mainHouse);
+
+        foreach (House h in all)
+        {
+            if (h.displayName.Contains("แดง"))
+            {
+                clueBank[h] = new[]
+                {
+                    "หลังคาสีแดงสด เหมือนลูกแอปเปิ้ลสุก",
+                    "บ้านผนังสีขาวเรียบ อยู่ฝั่งซ้ายบนของหมู่บ้าน",
+                    "บ้านหลังเล็กฝั่งบน ที่ผนังไม่ได้ก่ออิฐ"
+                };
+            }
+            else if (h.displayName.Contains("ฟ้า"))
+            {
+                clueBank[h] = new[]
+                {
+                    "หลังคาสีฟ้า เหมือนท้องฟ้าในวันแดดใส",
+                    "บ้านผนังก่ออิฐสีส้มอ่อน อยู่ฝั่งขวาบนของหมู่บ้าน",
+                    "บ้านหลังเล็กฝั่งบน ที่หลังคาสีเย็นตากว่าเพื่อน"
+                };
+            }
+            else if (h.displayName.Contains("ฟาง"))
+            {
+                clueBank[h] = new[]
+                {
+                    "กระท่อมหลังคาสีเหลืองทอง มุงด้วยฟางแสนอบอุ่น",
+                    "บ้านผนังไม้สีน้ำตาล อยู่ฝั่งซ้ายล่างของหมู่บ้าน",
+                    "บ้านหลังเล็กฝั่งล่าง ที่อยู่ตรงข้ามบ้านหลังใหญ่"
+                };
+            }
+            else
+            {
+                clueBank[h] = new[]
+                {
+                    "บ้านหลังใหญ่ที่สุด หลังคาสีม่วง มีปล่องไฟควันลอย",
+                    "บ้านของเจ้าแมวเหมียว มีป้ายสีเหลืองเหนือประตู",
+                    "บ้านหลังคาสีม่วงสดใส อยู่ฝั่งขวาล่างของหมู่บ้าน"
+                };
+            }
+        }
     }
 
     public void StartGame()
     {
+        StopAllCoroutines();
         MakeRoute();
+        MakeMiniQuestPool();
         stage = 0;
+        hp = maxHp;
+        compassLeft = maxCompass;
         playTime = 0;
+        ClearPath();
+        HideQuestObject();
         cat.Teleport(catStart.position, Vector2.down);
+        ui.SetHearts(hp, maxHp);
         NextStage();
     }
 
-    // สุ่มลำดับบ้าน 3 หลังแรก แล้วต่อท้ายด้วยบ้านหลัก
+    // สุ่มลำดับบ้าน 3 หลังแรก (Fisher-Yates) แล้ว Enqueue บ้านหลักสีม่วงปิดท้ายเสมอ
     void MakeRoute()
     {
         List<House> list = new List<House>(normalHouses);
@@ -76,13 +163,41 @@ public class GameManager : MonoBehaviour
         route.Enqueue(mainHouse);
     }
 
+    // สุ่มคิวมินิเควสทั้ง 3 แบบ (กุญแจ, ปลาทู, กล่องคำใบ้) ให้ได้เล่นครบใน 1 รอบ
+    void MakeMiniQuestPool()
+    {
+        List<QuestKind> list = new List<QuestKind> { QuestKind.Key, QuestKind.Fish, QuestKind.ClueBox };
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            QuestKind temp = list[i];
+            list[i] = list[j];
+            list[j] = temp;
+        }
+        list.Add((QuestKind)Random.Range(0, 3));
+
+        miniQuestPool.Clear();
+        foreach (QuestKind k in list) miniQuestPool.Enqueue(k);
+    }
+
     void NextStage()
     {
         targetHouse = route.Dequeue();
+        houseGuidedThisStage = false;
+        ClearPath();
+        HideQuestObject();
+
+        // สร้างคิวภารกิจ 3 ขั้นประจำด่านนี้
+        questQueue.Clear();
+        questQueue.Enqueue(QuestStep.TalkNpc);
+        questQueue.Enqueue(QuestStep.DoMiniQuest);
+        questQueue.Enqueue(QuestStep.EnterHouse);
+
+        currentClue = "คุยกับคุณนกฮูก (กด E) เพื่อตอบโจทย์รับคำใบ้บ้าน";
         state = GameState.FindNpc;
         SpawnNpcNearCat();
-        ui.SetHud("บ้านหลังที่ " + (stage + 1) + "/4", "เดินไปคุยกับคุณนกฮูก (กด E)");
-        ui.Toast("คุณนกฮูกมาแล้ว! เข้าไปคุยเลย");
+        RefreshHud();
+        ui.Toast("ด่านที่ " + (stage + 1) + "/4: คุณนกฮูกมาแล้ว! กด E คุยเลย");
     }
 
     void SpawnNpcNearCat()
@@ -110,17 +225,35 @@ public class GameManager : MonoBehaviour
         if (!npc.gameObject.activeSelf) return;
         Effects.instance.Puff(npc.transform.position);
         npc.gameObject.SetActive(false);
+        Physics2D.SyncTransforms();
+    }
+
+    void HideQuestObject()
+    {
+        if (questObject == null || !questObject.gameObject.activeSelf) return;
+        Effects.instance.Puff(questObject.transform.position);
+        questObject.gameObject.SetActive(false);
+        Physics2D.SyncTransforms();
     }
 
     public void TalkToNpc()
     {
         if (state != GameState.FindNpc) return;
+        AskQuestion(true);
+    }
+
+    void AskQuestion(bool firstTry)
+    {
         state = GameState.Question;
         question = MathQuestion.Create(stage);
         SoundManager.Play("talk");
 
-        string hello = "เก่งมาก มาต่อกันเลย! โจทย์ยากขึ้นนะ";
-        if (stage == 0) hello = "สวัสดีเจ้าแมวเหมียว! ตอบโจทย์นี้ให้ถูกแล้วฉันจะบอกทางให้";
+        string hello;
+        if (!firstTry) hello = "ลองแก้โจทย์ข้อใหม่นี้นะ เจ้าแมวเหมียว!";
+        else if (stage == 0) hello = "สวัสดีเจ้าแมวเหมียว! ตอบโจทย์นี้ให้ถูก แล้วฉันจะให้คำใบ้บ้าน";
+        else if (targetHouse.isMainHouse) hello = "ด่านสุดท้ายแล้ว! ตอบข้อนี้ให้ถูก เพื่อรับคำใบ้สู่บ้านของเจ้า";
+        else hello = "เก่งมาก มาต่อกันเลย! โจทย์ด่านนี้ยากขึ้นนะ";
+
         ui.ShowQuestion(npc.displayName, hello + "\n<size=40><color=#FFD27A>" + question.text + "</color></size>", question.choices);
     }
 
@@ -130,26 +263,137 @@ public class GameManager : MonoBehaviour
 
         if (index != question.correctIndex)
         {
+            hp--;
+            ui.SetHearts(hp, maxHp);
             SoundManager.Play("wrong");
             Effects.instance.Shake(0.25f, 0.4f);
             ui.Flash(new Color(1, 0.2f, 0.2f));
             string correct = question.text.Replace("?", question.answer.ToString());
-            ui.ShowMessage(npc.displayName, "ผิดจ้า! " + correct, () => GameOver("ตอบผิด!", 0));
+
+            if (hp <= 0)
+            {
+                ui.ShowMessage(npc.displayName, "ผิดจ้า! " + correct + "\n<color=#FF8A7A>หัวใจหมดแล้ว!</color>",
+                    () => GameOver("หัวใจหมด! ตอบโจทย์ผิดครบ " + maxHp + " ครั้ง", 0));
+            }
+            else
+            {
+                ui.ShowMessage(npc.displayName, "ผิดจ้า! " + correct + "\n<color=#FF8A7A>เหลือหัวใจ " + hp + " ดวง</color> ลองตอบข้อใหม่นะ",
+                    () => AskQuestion(false));
+            }
             return;
         }
 
+        // ตอบถูก: Dequeue ขั้นคุยคุณนกฮูกออก และสุ่มคำใบ้จาก Dictionary
         SoundManager.Play("correct");
         Effects.instance.Burst(Effects.instance.star, npc.transform.position + Vector3.up * 0.5f, 10, 3f, Color.white);
-        string msg = "ถูกต้อง! บ้านที่ต้องไปคือ <color=#FFD27A>" + targetHouse.displayName + "</color>";
-        if (targetHouse.isMainHouse) msg = "ถูกต้อง! ไปที่ <color=#FFD27A>" + targetHouse.displayName + "</color> บ้านของเจ้าได้แล้ว!";
-        ui.ShowMessage(npc.displayName, msg + "\nไปยืนหน้าประตูแล้วกด E นะ", GoToHouse);
+        if (questQueue.Count > 0) questQueue.Dequeue();
+
+        string[] clues = clueBank[targetHouse];
+        currentClueIndex = Random.Range(0, clues.Length);
+        currentClue = clues[currentClueIndex];
+
+        pendingQuestKind = miniQuestPool.Count > 0 ? miniQuestPool.Dequeue() : (QuestKind)Random.Range(0, 3);
+        string msg = "ถูกต้อง! คำใบ้บ้านที่ต้องไปคือ:\n<color=#FFD27A>\"" + currentClue + "\"</color>"
+            + "\nแต่ก่อนเข้าบ้าน ช่วยทำมินิเควส: <color=#8FE8FF>" + MiniQuestTitle(pendingQuestKind) + "</color> ก่อนนะ!";
+        ui.ShowMessage(npc.displayName, msg, StartMiniQuest);
     }
 
-    void GoToHouse()
+    void StartMiniQuest()
     {
-        state = GameState.GoToHouse;
+        state = GameState.MiniQuest;
         HideNpc();
-        ui.SetHud("บ้านหลังที่ " + (stage + 1) + "/4", "ไปบ้านที่คุณนกฮูกบอก แล้วกด E");
+        SpawnQuestObject(pendingQuestKind);
+        RefreshHud();
+        ui.Toast("มินิเควส: " + MiniQuestTitle(pendingQuestKind) + " (กด P นำทางฟรี!)");
+    }
+
+    // สุ่มช่องว่างบนแมพที่เดินไปถึงได้จริง (เช็คด้วย Pathfinding) เพื่อวางวัตถุมินิเควส
+    void SpawnQuestObject(QuestKind kind)
+    {
+        Vector2Int catPos = cat.GridPos();
+        List<Vector2Int> farTiles = new List<Vector2Int>();
+        List<Vector2Int> anyTiles = new List<Vector2Int>();
+
+        for (int x = 1; x <= 15; x++)
+        {
+            for (int y = 1; y <= 11; y++)
+            {
+                Vector2Int cell = new Vector2Int(x, y);
+                if (cell == catPos || IsDoorTile(cell)) continue;
+                if (Physics2D.OverlapPoint(new Vector2(x, y)) != null) continue;
+
+                // ใช้ Pathfinding เช็คว่าเดินไปข้างๆ ช่องนี้ได้จริง กันบั๊กติดหิน
+                if (House.FindPath(catPos, cell, true).Count == 0) continue;
+
+                int dist = Mathf.Abs(x - catPos.x) + Mathf.Abs(y - catPos.y);
+                if (dist >= 4) farTiles.Add(cell);
+                anyTiles.Add(cell);
+            }
+        }
+
+        List<Vector2Int> pool = farTiles.Count > 0 ? farTiles : anyTiles;
+        Vector2Int chosen = pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : new Vector2Int(8, 6);
+
+        questObject.transform.position = new Vector3(chosen.x, chosen.y, 0);
+        questObject.Setup(kind, MiniQuestTitle(kind), MiniQuestSprite(kind));
+        questObject.gameObject.SetActive(false);
+        questObject.gameObject.SetActive(true);
+        Physics2D.SyncTransforms();
+        Effects.instance.Puff(questObject.transform.position);
+        SoundManager.Play("pop");
+    }
+
+    bool IsDoorTile(Vector2Int cell)
+    {
+        foreach (House h in normalHouses)
+            if (h.DoorGrid() == cell) return true;
+        return mainHouse.DoorGrid() == cell;
+    }
+
+    string MiniQuestTitle(QuestKind kind)
+    {
+        if (kind == QuestKind.Key) return "เก็บกุญแจปลดล็อกประตู";
+        if (kind == QuestKind.Fish) return "เก็บปลาทูเติมพลัง";
+        return "เปิดกล่องปริศนารับคำใบ้เสริม";
+    }
+
+    Sprite MiniQuestSprite(QuestKind kind)
+    {
+        if (kind == QuestKind.Key) return keySprite;
+        if (kind == QuestKind.Fish) return fishSprite;
+        return boxSprite;
+    }
+
+    // ถูกเรียกจาก QuestObject.Interact() เมื่อแมวเดินไปกด E โต้ตอบกับมินิเควส
+    public void CompleteMiniQuest(QuestObject obj)
+    {
+        if (state != GameState.MiniQuest) return;
+
+        ClearPath();
+        SoundManager.Play("quest");
+        Sprite fx = obj.kind == QuestKind.Fish ? Effects.instance.heart : Effects.instance.star;
+        Effects.instance.Burst(fx, obj.transform.position + Vector3.up * 0.4f, 8, 2.5f, Color.white);
+        HideQuestObject();
+
+        // Dequeue ขั้นมินิเควสออก เหลือขั้นเข้าบ้านเป็นคิวสุดท้าย
+        if (questQueue.Count > 0) questQueue.Dequeue();
+        state = GameState.GoToHouse;
+
+        if (obj.kind == QuestKind.ClueBox)
+        {
+            string[] clues = clueBank[targetHouse];
+            string bonus = clues[(currentClueIndex + 1) % clues.Length];
+            currentClue = currentClue + " / " + bonus;
+            RefreshHud();
+            ui.ShowMessage("กล่องปริศนา", "เปิดกล่องสำเร็จ! ได้คำใบ้เสริม:\n<color=#FFD27A>\"" + bonus + "\"</color>\nไปยืนหน้าประตูบ้านเป้าหมายแล้วกด E เลย!", null);
+            return;
+        }
+
+        RefreshHud();
+        if (obj.kind == QuestKind.Key)
+            ui.Toast("เก็บกุญแจแล้ว! ไปยืนหน้าประตูบ้านตามคำใบ้แล้วกด E");
+        else
+            ui.Toast("กินปลาทูอร่อยจัง! พร้อมไปหาบ้านตามคำใบ้แล้ว");
     }
 
     public void EnterHouse(House house)
@@ -159,9 +403,14 @@ public class GameManager : MonoBehaviour
             ui.Toast("ต้องคุยกับคุณนกฮูกก่อนนะ");
             return;
         }
+        if (state == GameState.MiniQuest)
+        {
+            ui.Toast("ต้องทำมินิเควส (" + questObject.displayName + ") ก่อนนะ!");
+            return;
+        }
         if (state != GameState.GoToHouse) return;
 
-        if (Vector2.Distance(cat.transform.position, house.door.position) > 0.1f)
+        if (Vector2.Distance(cat.transform.position, house.door.position) > 0.15f)
         {
             ui.Toast("ไปยืนหน้าประตูก่อนนะ");
             return;
@@ -169,13 +418,25 @@ public class GameManager : MonoBehaviour
 
         if (house != targetHouse)
         {
+            hp--;
+            ui.SetHearts(hp, maxHp);
             SoundManager.Play("wrong");
             Effects.instance.Shake(0.3f, 0.5f);
             ui.Flash(new Color(1, 0.2f, 0.2f));
-            GameOver("เข้าผิดบ้าน! นี่คือ" + house.displayName, 0.8f);
+
+            if (hp <= 0)
+            {
+                GameOver("หัวใจหมด! เข้าผิดบ้าน นี่คือ" + house.displayName, 0.8f);
+            }
+            else
+            {
+                ui.Toast("เข้าผิดบ้าน! นี่คือ" + house.displayName + " (เหลือหัวใจ " + hp + " ดวง)");
+            }
             return;
         }
 
+        ClearPath();
+        if (questQueue.Count > 0) questQueue.Dequeue();
         stage++;
         house.Bounce();
         SoundManager.Play("door");
@@ -187,8 +448,175 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        ui.Toast("ถูกบ้าน! ผ่านหลังที่ " + stage + " แล้ว");
+        ui.Toast("ถูกบ้าน! นี่คือ" + house.displayName + " (ผ่าน " + stage + "/4)");
         NextStage();
+    }
+
+    // ---------- ระบบ Pathfinding ด้วย Stack (กด P นำทาง / กด Space เดินตาม) ----------
+    public void RequestPathfinding()
+    {
+        if (!CanMove()) return;
+
+        if (state == GameState.FindNpc)
+        {
+            ui.Toast("คุณนกฮูกอยู่ข้างๆ นี่เอง! เดินไปกด E คุยได้เลย");
+            return;
+        }
+
+        cat.StopAutoWalk();
+        Vector2Int start = cat.GridPos();
+
+        if (state == GameState.MiniQuest)
+        {
+            Vector2Int goal = Vector2Int.RoundToInt(questObject.transform.position);
+            Stack<Vector2Int> path = House.FindPath(start, goal, true);
+            ShowPath(path);
+            if (path.Count == 0) ui.Toast("ยืนข้างเป้าหมายมินิเควสแล้ว กด E ได้เลย!");
+            else ui.Toast("นำทางไปมินิเควส " + path.Count + " ก้าว (กด Space เดินตาม)");
+            return;
+        }
+
+        if (state == GameState.GoToHouse)
+        {
+            if (!houseGuidedThisStage && compassLeft <= 0)
+            {
+                ui.Toast("เข็มทิศนำทางหมดแล้ว! อ่านคำใบ้แล้วเดินหาเองนะ");
+                return;
+            }
+            if (!houseGuidedThisStage)
+            {
+                compassLeft--;
+                houseGuidedThisStage = true;
+            }
+
+            // เรียก Pathfinding จากคลาส House โดยตรง คืนค่าเป็น Stack<Vector2Int>
+            Stack<Vector2Int> path = targetHouse.FindPathFrom(start);
+            ShowPath(path);
+            if (path.Count == 0) ui.Toast("ยืนหน้าประตูบ้านเป้าหมายแล้ว กด E ได้เลย!");
+            else ui.Toast("เข็มทิศนำทาง " + path.Count + " ก้าว (กด Space เดินตาม)");
+        }
+    }
+
+    public void StartAutoWalk()
+    {
+        if (!CanMove() || currentPath == null || currentPath.Count == 0) return;
+
+        Vector2 endFace = Vector2.up;
+        if (state == GameState.MiniQuest && questObject.gameObject.activeSelf)
+        {
+            Vector2Int lastCell = cat.GridPos();
+            foreach (Vector2Int c in currentPath) lastCell = c;
+            Vector2 diff = (Vector2)questObject.transform.position - (Vector2)lastCell;
+            endFace = new Vector2(Mathf.Clamp(Mathf.Round(diff.x), -1, 1), Mathf.Clamp(Mathf.Round(diff.y), -1, 1));
+        }
+        cat.FollowPath(currentPath, endFace);
+    }
+
+    void ShowPath(Stack<Vector2Int> path)
+    {
+        ClearPath();
+        currentPath = path;
+        SoundManager.Play("compass");
+
+        // foreach บน Stack จะไล่จากบนสุด (ก้าวแรก) ลงไปล่างสุด (เป้าหมาย)
+        foreach (Vector2Int cell in currentPath)
+        {
+            GameObject dot = new GameObject("PathDot");
+            dot.transform.position = new Vector3(cell.x, cell.y, 0);
+            dot.transform.localScale = Vector3.one * 0.7f;
+            SpriteRenderer sr = dot.AddComponent<SpriteRenderer>();
+            sr.sprite = pathDotSprite;
+            sr.sortingOrder = 2;
+            pathMarkers.Add(dot);
+        }
+        RefreshHud();
+    }
+
+    public void OnPathStepPopped()
+    {
+        if (pathMarkers.Count > 0)
+        {
+            Destroy(pathMarkers[0]);
+            pathMarkers.RemoveAt(0);
+        }
+        RefreshHud();
+    }
+
+    public void OnAutoWalkFinished()
+    {
+        ClearPath();
+        ui.Toast("ถึงหน้าเป้าหมายแล้ว กด E ได้เลย!");
+    }
+
+    public void OnCatManualStep(Vector2Int newPos)
+    {
+        if (currentPath.Count == 0) return;
+        if (currentPath.Peek() == newPos)
+        {
+            currentPath.Pop();
+            OnPathStepPopped();
+        }
+        else
+        {
+            // ถ้าเดินออกนอกเส้นทาง ล้างจุดนำทางเดิม (กด P ใหม่เพื่อคำนวณจากจุดล่าสุดได้)
+            ClearPath();
+        }
+    }
+
+    void ClearPath()
+    {
+        cat.StopAutoWalk();
+        currentPath.Clear();
+        foreach (GameObject m in pathMarkers)
+            if (m != null) Destroy(m);
+        pathMarkers.Clear();
+        if (ui != null) RefreshHud();
+    }
+
+    void RefreshHud()
+    {
+        if (ui == null) return;
+        string stageLine = "บ้านหลังที่ " + Mathf.Min(stage + 1, 4) + "/4";
+        string queueLine = "คิวภารกิจ: " + QueueSummary();
+        string clueLine = "คำใบ้: " + currentClue;
+        ui.SetHud(stageLine, queueLine, clueLine);
+
+        string btnLabel;
+        bool activeStyle = true;
+        if (state == GameState.MiniQuest)
+        {
+            btnLabel = "นำทางเควส [P] (ฟรี)";
+        }
+        else if (state == GameState.GoToHouse)
+        {
+            btnLabel = houseGuidedThisStage
+                ? "อัปเดตเส้นทาง [P]"
+                : "เข็มทิศนำทาง [P] (" + compassLeft + "/" + maxCompass + ")";
+            activeStyle = houseGuidedThisStage || compassLeft > 0;
+        }
+        else
+        {
+            btnLabel = "นำทาง [P] (" + compassLeft + "/" + maxCompass + ")";
+            activeStyle = false;
+        }
+
+        string pathStatus = currentPath.Count > 0
+            ? "Stack: " + currentPath.Count + " ก้าว\n[Space เดินตาม]"
+            : "";
+        ui.SetPathUi(btnLabel, activeStyle, pathStatus);
+    }
+
+    string QueueSummary()
+    {
+        if (questQueue.Count == 0) return "ครบแล้ว!";
+        List<string> items = new List<string>();
+        foreach (QuestStep step in questQueue)
+        {
+            if (step == QuestStep.TalkNpc) items.Add("คุยคุณนกฮูก");
+            else if (step == QuestStep.DoMiniQuest) items.Add("มินิเควส");
+            else items.Add("เข้าบ้าน");
+        }
+        return string.Join(" → ", items);
     }
 
     void Win()
@@ -203,6 +631,7 @@ public class GameManager : MonoBehaviour
         if (best == 0 || playTime < best)
         {
             PlayerPrefs.SetFloat("bestTime", playTime);
+            PlayerPrefs.Save();
             record += "  <color=#FFD27A>สถิติใหม่!</color>";
         }
         else
@@ -215,8 +644,10 @@ public class GameManager : MonoBehaviour
     void GameOver(string reason, float delay)
     {
         state = GameState.GameOver;
+        ClearPath();
         HideNpc();
-        StartCoroutine(ShowOverlayLater(delay, "เกมจบ", reason + "\nเริ่มใหม่ ลำดับบ้านจะถูกสุ่มใหม่", "เริ่มใหม่"));
+        HideQuestObject();
+        StartCoroutine(ShowOverlayLater(delay, "เกมจบ", reason + "\nเริ่มใหม่ ลำดับบ้านและมินิเควสจะถูกสุ่มใหม่", "เริ่มใหม่"));
     }
 
     // รอให้เอฟเฟกต์เล่นจบก่อน แล้วค่อยขึ้นหน้าจอแพ้/ชนะ

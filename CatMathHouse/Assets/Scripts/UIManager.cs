@@ -9,20 +9,32 @@ public class UIManager : MonoBehaviour
 
     [Header("HUD")]
     public TMP_Text stageText;
-    public TMP_Text goalText;
+    public TMP_Text queueText;
+    public TMP_Text clueText;
     public TMP_Text toastText;
     public TMP_Text timeText;
     public Image flashImage;     // จอแดงแว้บตอนตอบผิด
+    public Image[] heartIcons;
+    public Sprite heartFull;
+    public Sprite heartEmpty;
+
+    [Header("Pathfinding HUD")]
+    public Button pathButton;
+    public TMP_Text pathButtonText;
+    public TMP_Text pathStatusText;
 
     [Header("Dialog")]
     public GameObject dialogPanel;
+    public Image portraitImage;
+    public Sprite owlPortrait;
+    public Sprite boxPortrait;
     public TMP_Text nameText;
     public TMP_Text bodyText;
     public TMP_Text hintText;
     public Button[] choiceButtons;
     public TMP_Text[] choiceTexts;
 
-    [Header("Title / Game Over / Win")]
+    [Header("Game Over / Win")]
     public GameObject overlayPanel;
     public TMP_Text overlayTitle;
     public TMP_Text overlayText;
@@ -34,6 +46,7 @@ public class UIManager : MonoBehaviour
     Action onOverlayButton;
     bool isQuestion;
     int openFrame;
+    int closeFrame;
     float toastTime;
     float typeStart;             // เวลาเริ่มพิมพ์ข้อความทีละตัว
     float flashAlpha;
@@ -47,6 +60,7 @@ public class UIManager : MonoBehaviour
         }
         overlayButton.onClick.AddListener(PressOverlayButton);
         menuButton.onClick.AddListener(GoToMenu);
+        if (pathButton != null) pathButton.onClick.AddListener(() => gm.RequestPathfinding());
         dialogPanel.SetActive(false);
         overlayPanel.SetActive(false);
     }
@@ -59,8 +73,8 @@ public class UIManager : MonoBehaviour
         flashAlpha = Mathf.MoveTowards(flashAlpha, 0, Time.deltaTime * 1.5f);
         flashImage.color = new Color(flashImage.color.r, flashImage.color.g, flashImage.color.b, flashAlpha);
 
-        // ข้อความในกล่องคุยค่อยๆ ขึ้นทีละตัว (45 ตัวต่อวินาที)
-        bodyText.maxVisibleCharacters = (int)((Time.time - typeStart) * 45);
+        // ข้อความในกล่องคุยค่อยๆ ขึ้นทีละตัว (75 ตัวต่อวินาที)
+        bodyText.maxVisibleCharacters = (int)((Time.time - typeStart) * 75);
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -74,21 +88,30 @@ public class UIManager : MonoBehaviour
             return;
         }
 
-        if (!dialogPanel.activeSelf || Time.frameCount == openFrame) return;
+        if (dialogPanel.activeSelf)
+        {
+            if (Time.frameCount == openFrame) return;
 
-        if (isQuestion)
-        {
-            if (Input.GetKeyDown(KeyCode.Alpha1)) Choose(0);
-            if (Input.GetKeyDown(KeyCode.Alpha2)) Choose(1);
-            if (Input.GetKeyDown(KeyCode.Alpha3)) Choose(2);
-            if (Input.GetKeyDown(KeyCode.Alpha4)) Choose(3);
+            if (isQuestion)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1)) Choose(0);
+                if (Input.GetKeyDown(KeyCode.Alpha2)) Choose(1);
+                if (Input.GetKeyDown(KeyCode.Alpha3)) Choose(2);
+                if (Input.GetKeyDown(KeyCode.Alpha4)) Choose(3);
+            }
+            else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.E))
+            {
+                // ถ้ายังพิมพ์ไม่จบ กดครั้งแรกให้ข้อความขึ้นครบก่อน
+                if (bodyText.maxVisibleCharacters < bodyText.textInfo.characterCount) typeStart = -100;
+                else PressContinue();
+            }
+            return;
         }
-        else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.E))
-        {
-            // ถ้ายังพิมพ์ไม่จบ กดครั้งแรกให้ข้อความขึ้นครบก่อน
-            if (bodyText.maxVisibleCharacters < bodyText.textInfo.characterCount) typeStart = -100;
-            else PressContinue();
-        }
+
+        // คีย์ลัดระหว่างเดินบนแมพ: P = เปิดนำทาง Pathfinding, Space = เดินตาม Stack
+        if (Time.frameCount == closeFrame) return;
+        if (Input.GetKeyDown(KeyCode.P)) gm.RequestPathfinding();
+        if (Input.GetKeyDown(KeyCode.Space)) gm.StartAutoWalk();
     }
 
     public bool IsDialogOpen()
@@ -114,22 +137,44 @@ public class UIManager : MonoBehaviour
         return result;
     }
 
-    public void SetHud(string stage, string goal)
+    public void SetHearts(int hp, int maxHp)
+    {
+        if (heartIcons == null) return;
+        for (int i = 0; i < heartIcons.Length; i++)
+        {
+            heartIcons[i].gameObject.SetActive(i < maxHp);
+            heartIcons[i].sprite = i < hp ? heartFull : heartEmpty;
+        }
+    }
+
+    public void SetHud(string stage, string queueLine, string clueLine)
     {
         stageText.text = FixThai(stage);
-        goalText.text = FixThai(goal);
+        if (queueText != null) queueText.text = FixThai(queueLine);
+        if (clueText != null) clueText.text = FixThai(clueLine);
+    }
+
+    public void SetPathUi(string buttonLabel, bool activeStyle, string statusLine)
+    {
+        if (pathButtonText != null) pathButtonText.text = FixThai(buttonLabel);
+        if (pathButton != null)
+        {
+            Image img = pathButton.GetComponent<Image>();
+            if (img != null) img.color = activeStyle ? new Color(0.95f, 0.62f, 0.3f) : new Color(0.55f, 0.5f, 0.45f);
+        }
+        if (pathStatusText != null) pathStatusText.text = FixThai(statusLine);
     }
 
     public void Toast(string msg)
     {
         toastText.text = FixThai(msg);
-        toastTime = Time.time + 2.5f;
+        toastTime = Time.time + 2.8f;
         toastText.GetComponent<UIPop>().Play();
     }
 
     public void SetTime(string time)
     {
-        timeText.text = FixThai("เวลา " + time);
+        timeText.text = FixThai(time);
     }
 
     public void Flash(Color color)
@@ -163,6 +208,8 @@ public class UIManager : MonoBehaviour
     {
         dialogPanel.SetActive(true);
         openFrame = Time.frameCount;
+        if (portraitImage != null)
+            portraitImage.sprite = (speaker.Contains("กล่อง") && boxPortrait != null) ? boxPortrait : owlPortrait;
         nameText.text = FixThai(speaker);
         bodyText.text = FixThai(text);
         bodyText.maxVisibleCharacters = 0;
@@ -179,6 +226,7 @@ public class UIManager : MonoBehaviour
     public void PressContinue()
     {
         dialogPanel.SetActive(false);
+        closeFrame = Time.frameCount;
         Action next = onNext;
         onNext = null;
         if (next != null) next();
@@ -202,6 +250,7 @@ public class UIManager : MonoBehaviour
     public void PressOverlayButton()
     {
         overlayPanel.SetActive(false);
+        closeFrame = Time.frameCount;
         if (onOverlayButton != null) onOverlayButton();
     }
 }
