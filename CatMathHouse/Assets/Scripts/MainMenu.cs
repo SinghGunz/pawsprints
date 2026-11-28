@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// หน้าเมนูหลัก: เริ่มเล่น / วิธีเล่น / ตั้งค่าเสียง / แสดงสถิติแรงก์ & คะแนนสูงสุด / ออกจากเกม
+// หน้าเมนูหลักแบบ Live Pixel-Art Diorama: เริ่มเล่น / วิธีเล่น / ตั้งค่าเสียง / แสดงสถิติแรงก์ & คะแนนสูงสุด
 public class MainMenu : MonoBehaviour
 {
     public Button playButton;
@@ -12,10 +12,18 @@ public class MainMenu : MonoBehaviour
     public GameObject howToPanel;
     public GameObject bestBadge;
     public AudioPanel audioPanel;
-    public RectTransform catImage;
-    public Image owlImage;
-    public Sprite[] owlFrames;
     public TMP_Text bestText;
+
+    // ตัวละครพิกเซลจริงในฉากปก (เคลื่อนไหวเบาๆ มีชีวิตชีวาแบบเกมอินดี้แท้)
+    public SpriteRenderer worldCat;
+    public Sprite[] catFrames;
+    public SpriteRenderer worldOwl;
+    public Sprite[] owlFrames;
+    public SpriteRenderer worldSpirit;
+    public Sprite[] spiritFrames;
+
+    Vector3 catBasePos;
+    Vector3 spiritBasePos;
 
     void Start()
     {
@@ -25,13 +33,16 @@ public class MainMenu : MonoBehaviour
         closeHowToButton.onClick.AddListener(CloseHowTo);
         howToPanel.SetActive(false);
 
+        if (worldCat != null) catBasePos = worldCat.transform.position;
+        if (worldSpirit != null) spiritBasePos = worldSpirit.transform.position;
+
         int bestScore = PlayerPrefs.GetInt("bestScore", 0);
         string bestRank = PlayerPrefs.GetString("bestRank", "");
         float bestTime = PlayerPrefs.GetFloat("bestTime", 0);
         if (bestScore > 0)
         {
             if (bestBadge != null) bestBadge.SetActive(true);
-            bestText.text = UIManager.FixThai("สถิติสูงสุด: แรงก์ " + bestRank + "  |  " + bestScore + " คะแนน  |  เวลา " + GameManager.TimeText(bestTime));
+            bestText.text = UIManager.FixThai("สถิติสูงสุด: แรงก์ " + bestRank + "  •  " + bestScore + " คะแนน  •  เวลา " + GameManager.TimeText(bestTime));
         }
         else if (bestTime > 0)
         {
@@ -47,14 +58,20 @@ public class MainMenu : MonoBehaviour
 
     void Update()
     {
-        if (catImage != null)
+        if (worldCat != null && catFrames != null && catFrames.Length > 0)
         {
-            float y = Mathf.Abs(Mathf.Sin(Time.time * 3f)) * 14f;
-            catImage.anchoredPosition = new Vector2(catImage.anchoredPosition.x, -90 + y);
+            worldCat.sprite = catFrames[(int)(Time.time * 3.5f) % catFrames.Length];
+            float hop = Mathf.Abs(Mathf.Sin(Time.time * 2.8f)) * 0.12f;
+            worldCat.transform.position = catBasePos + new Vector3(0, hop, 0);
         }
-        if (owlImage != null && owlFrames != null && owlFrames.Length > 0)
+        if (worldOwl != null && owlFrames != null && owlFrames.Length > 0)
         {
-            owlImage.sprite = owlFrames[(int)(Time.time * 2) % owlFrames.Length];
+            worldOwl.sprite = owlFrames[(int)(Time.time * 1.8f) % owlFrames.Length];
+        }
+        if (worldSpirit != null && spiritFrames != null && spiritFrames.Length > 0)
+        {
+            worldSpirit.sprite = spiritFrames[(int)(Time.time * 5.5f) % spiritFrames.Length];
+            worldSpirit.transform.position = spiritBasePos + new Vector3(Mathf.Sin(Time.time * 0.9f) * 0.45f, Mathf.Sin(Time.time * 3.2f) * 0.15f, 0);
         }
 
         if (audioPanel != null && audioPanel.IsOpen()) return;

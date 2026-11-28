@@ -14,6 +14,7 @@ public class UIManager : MonoBehaviour
     public TMP_Text clueText;
     public TMP_Text scoreText;
     public TMP_Text dashText;
+    public GameObject controlsStrip;
     public GameObject toastPanel;
     public TMP_Text toastText;
     public TMP_Text timeText;
@@ -26,6 +27,8 @@ public class UIManager : MonoBehaviour
     public Button pathButton;
     public TMP_Text pathButtonText;
     public TMP_Text pathStatusText;
+    public Sprite pathActiveSprite;
+    public Sprite pathDisabledSprite;
 
     [Header("Dialog & Question Timer")]
     public GameObject dialogPanel;
@@ -77,6 +80,12 @@ public class UIManager : MonoBehaviour
 
     void Update()
     {
+        if (controlsStrip != null)
+        {
+            bool showStrip = !dialogPanel.activeSelf && !overlayPanel.activeSelf && !IsAudioOpen();
+            if (controlsStrip.activeSelf != showStrip) controlsStrip.SetActive(showStrip);
+        }
+
         if (toastText.text != "" && Time.time > toastTime)
         {
             toastText.text = "";
@@ -171,8 +180,8 @@ public class UIManager : MonoBehaviour
     public void SetScore(int score, int combo)
     {
         if (scoreText == null) return;
-        string txt = "คะแนน " + score;
-        if (combo >= 2) txt += "  <color=#9EFFA4>x" + combo + "</color>";
+        string txt = score.ToString();
+        if (combo >= 2) txt += " <color=#9EFFA4>x" + combo + "</color>";
         scoreText.text = FixThai(txt);
     }
 
@@ -181,13 +190,13 @@ public class UIManager : MonoBehaviour
         if (dashText == null) return;
         if (ready)
         {
-            dashText.text = FixThai("พุ่งตัว [Shift]: พร้อม!");
+            dashText.text = FixThai("พุ่ง [Shift]: พร้อม!");
             dashText.color = new Color(0.62f, 1f, 0.72f);
         }
         else
         {
-            dashText.text = FixThai("พุ่งตัว: " + cooldownLeft.ToString("0.0") + "วิ");
-            dashText.color = new Color(0.82f, 0.76f, 0.94f);
+            dashText.text = FixThai("พุ่ง: " + cooldownLeft.ToString("0.0") + "วิ");
+            dashText.color = new Color(0.78f, 0.72f, 0.9f);
         }
     }
 
@@ -195,16 +204,36 @@ public class UIManager : MonoBehaviour
     {
         stageText.text = FixThai(stage);
         if (queueText != null) queueText.text = FixThai(queueLine);
-        if (clueText != null) clueText.text = FixThai(clueLine);
+        if (clueText != null)
+        {
+            // ตัดคำว่า "คำใบ้: " ออกเมื่อมีป้ายหัวข้อ "ปริศนาคำใบ้" อยู่บนกรอบไม้แล้ว
+            string cleanClue = clueLine.StartsWith("คำใบ้: ") ? clueLine.Substring("คำใบ้: ".Length) : clueLine;
+            clueText.text = FixThai(cleanClue);
+        }
     }
 
     public void SetPathUi(string buttonLabel, bool activeStyle, string statusLine)
     {
-        if (pathButtonText != null) pathButtonText.text = FixThai(buttonLabel);
+        if (pathButtonText != null)
+        {
+            pathButtonText.text = FixThai(buttonLabel);
+            pathButtonText.color = activeStyle ? new Color(0.98f, 0.99f, 0.96f) : new Color(0.72f, 0.68f, 0.82f);
+        }
         if (pathButton != null)
         {
             Image img = pathButton.GetComponent<Image>();
-            if (img != null) img.color = activeStyle ? new Color(0.97f, 0.67f, 0.28f) : new Color(0.42f, 0.39f, 0.52f);
+            if (img != null)
+            {
+                if (pathActiveSprite != null && pathDisabledSprite != null)
+                {
+                    img.sprite = activeStyle ? pathActiveSprite : pathDisabledSprite;
+                    img.color = Color.white;
+                }
+                else
+                {
+                    img.color = activeStyle ? new Color(0.24f, 0.62f, 0.5f) : new Color(0.32f, 0.28f, 0.44f);
+                }
+            }
         }
         if (pathStatusText != null) pathStatusText.text = FixThai(statusLine);
     }
@@ -310,6 +339,7 @@ public class UIManager : MonoBehaviour
     public void ShowOverlay(string title, string text, string button, Action onButton)
     {
         dialogPanel.SetActive(false);
+        if (toastPanel != null) toastPanel.SetActive(false);
         if (timerBarRoot != null) timerBarRoot.SetActive(false);
         overlayPanel.SetActive(true);
         overlayTitle.text = FixThai(title);
