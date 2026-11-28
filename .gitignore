@@ -15,3 +15,6 @@ gi262-2025-workshop-main/
 *.docx
 Build_Windows.zip
 Build_WebGL.zip
+
+# Local v1 backup folder
+Backup_v1_CozyMaple/

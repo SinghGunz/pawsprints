@@ -1,4 +1,4 @@
-"""Patch Unity WebGL index.html & style.css to exact 16:9 responsive cozy viewport."""
+"""Patch Unity WebGL index.html & style.css to exact 16:9 responsive HD-2D Twilight viewport."""
 import os
 import sys
 
@@ -19,15 +19,15 @@ def patch(webgl_dir):
     open(idx, "w", encoding="utf-8").write(h)
 
     c = open(css, encoding="utf-8").read()
-    c = c.replace("body { padding: 0; margin: 0 }", "body { padding: 0; margin: 0; background: #215740; overflow: hidden }")
+    c = c.replace("body { padding: 0; margin: 0 }", "body { padding: 0; margin: 0; background: #1C1829; overflow: hidden }")
     if ":fullscreen" not in c:
         c = c.replace(
             "#unity-fullscreen-container { position: relative; }",
             "#unity-fullscreen-container { position: relative; }\n#unity-fullscreen-container:fullscreen { width: 100vw !important; height: 100vh !important; }",
         )
-    c = c.replace("background: #1F1F20", "background: #215740")
+    c = c.replace("background: #1F1F20", "background: #1C1829")
     open(css, "w", encoding="utf-8").write(c)
-    print("Patched WebGL 16:9 viewport cleanly ->", webgl_dir)
+    print("Patched WebGL 16:9 twilight viewport cleanly ->", webgl_dir)
 
 
 if __name__ == "__main__":

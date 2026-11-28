@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// หน้าเมนูหลัก: เริ่มเล่น / วิธีเล่น / ตั้งค่าเสียง / ออกจากเกม
+// หน้าเมนูหลัก: เริ่มเล่น / วิธีเล่น / ตั้งค่าเสียง / แสดงสถิติแรงก์ & คะแนนสูงสุด / ออกจากเกม
 public class MainMenu : MonoBehaviour
 {
     public Button playButton;
@@ -10,6 +10,7 @@ public class MainMenu : MonoBehaviour
     public Button quitButton;
     public Button closeHowToButton;
     public GameObject howToPanel;
+    public GameObject bestBadge;
     public AudioPanel audioPanel;
     public RectTransform catImage;
     public Image owlImage;
@@ -24,9 +25,24 @@ public class MainMenu : MonoBehaviour
         closeHowToButton.onClick.AddListener(CloseHowTo);
         howToPanel.SetActive(false);
 
-        float best = PlayerPrefs.GetFloat("bestTime", 0);
-        if (best > 0) bestText.text = UIManager.FixThai("สถิติเร็วที่สุด  " + GameManager.TimeText(best));
-        else bestText.text = "";
+        int bestScore = PlayerPrefs.GetInt("bestScore", 0);
+        string bestRank = PlayerPrefs.GetString("bestRank", "");
+        float bestTime = PlayerPrefs.GetFloat("bestTime", 0);
+        if (bestScore > 0)
+        {
+            if (bestBadge != null) bestBadge.SetActive(true);
+            bestText.text = UIManager.FixThai("สถิติสูงสุด: แรงก์ " + bestRank + "  |  " + bestScore + " คะแนน  |  เวลา " + GameManager.TimeText(bestTime));
+        }
+        else if (bestTime > 0)
+        {
+            if (bestBadge != null) bestBadge.SetActive(true);
+            bestText.text = UIManager.FixThai("สถิติเร็วที่สุด  " + GameManager.TimeText(bestTime));
+        }
+        else
+        {
+            if (bestBadge != null) bestBadge.SetActive(false);
+            bestText.text = "";
+        }
     }
 
     void Update()

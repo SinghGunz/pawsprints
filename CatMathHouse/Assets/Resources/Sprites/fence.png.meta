@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 15e41b238b9df0a4fba653d114bfc071
+guid: 4748eae148b98e040abe21c881df640b
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 3096105230788218986
-    second: prop_picnic_0
+      213: -8266720329175738786
+    second: fence_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -115,13 +115,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: prop_picnic_0
+      name: fence_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 96
-        height: 96
+        width: 64
+        height: 64
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: a605c54bd4397fa20800000000000000
-      internalID: 3096105230788218986
+      spriteID: e56daf9d8a5b64d80800000000000000
+      internalID: -8266720329175738786
       vertices: []
       indices: 
       edges: []

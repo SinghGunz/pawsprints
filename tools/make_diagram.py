@@ -1,4 +1,4 @@
-"""Class diagram for CatMathHouse -> draw.io file + PNG (for slides & itch.io).
+"""Class diagram for CatMathHouse 2.0 (HD-2D Twilight Edition) -> draw.io file + PNG.
 
 Usage: python make_diagram.py <out.drawio> <out.png>
 """
@@ -9,123 +9,138 @@ from PIL import Image, ImageDraw, ImageFont
 
 # name, stereotype, x, y, w, fields, methods
 CLASSES = [
-    ("Identity", "abstract", 460, 20, 320,
+    ("Identity", "abstract", 480, 20, 340,
      ["+ string displayName"],
      ["+ abstract Interact(GameManager gm)"]),
 
-    ("NPC", "", 80, 175, 290,
+    ("NPC", "", 20, 165, 275,
      ["+ Sprite[] frames", "+ Transform body"],
      ["+ override Interact(gm) : TalkToNpc"]),
 
-    ("QuestObject", "", 440, 175, 360,
-     ["+ QuestKind kind (Key/Fish/ClueBox)", "+ Transform body"],
-     ["+ Setup(kind, title, icon)", "+ override Interact(gm) : CompleteMiniQuest"]),
+    ("QuestObject", "", 315, 165, 345,
+     ["+ QuestKind kind (Key/Fish/ClueBox)",
+      "+ int fleeLeft (Runaway Fish = 3)",
+      "+ Transform body"],
+     ["+ Setup(kind, title, icon)",
+      "- TryFleeFrom(myPos, catPos)",
+      "+ override Interact(gm)"]),
 
-    ("House", "Pathfinding: Stack + BFS", 855, 175, 415,
+    ("House", "Pathfinding: Stack + BFS", 680, 165, 365,
      ["+ bool isMainHouse", "+ Transform door"],
      ["+ override Interact(gm) : EnterHouse",
-      "+ Bounce()",
-      "+ DoorGrid() : Vector2Int",
+      "+ Bounce() / + DoorGrid()",
       "+ FindPathFrom(start) : Stack<Vector2Int>",
-      "+ static FindPath(start, goal) : Stack<Vector2Int>"]),
+      "+ static FindPath(s, g) : Stack<Vector2Int>"]),
 
-    ("Cat", "", 20, 415, 340,
-     ["+ GameManager gm", "+ Transform body", "+ float moveSpeed",
-      "- Stack<Vector2Int> autoPath"],
-     ["- Update() : WASD / E / Pop()",
-      "+ FollowPath(Stack<Vector2Int>, face)",
-      "+ TryInteract()",
-      "+ Teleport(pos, face)"]),
+    ("PatrolHazard", "Circular Queue", 1065, 165, 275,
+     ["+ Vector2Int[] waypoints",
+      "+ float speed / Sprite[] frames",
+      "- Queue<Vector2Int> patrolQueue"],
+     ["+ ResetPatrol(catPos)",
+      "- NextWaypoint() : Dequeue+Enqueue",
+      "- Update() : patrol & hit check"]),
 
-    ("GameManager", "Queue + Dictionary + Stack", 410, 405, 430,
-     ["+ Cat cat / NPC npc / QuestObject questObject",
-      "+ UIManager ui / House[] normalHouses / mainHouse",
-      "+ GameState state / int stage / int hp (2)",
-      "+ int compassLeft (2) / float playTime",
+    ("Cat", "Stack Pop + Dash", 20, 395, 365,
+     ["+ GameManager gm / float moveSpeed",
+      "+ float dashCooldown / dashInvincible",
+      "- Stack<Vector2Int> autoPath",
+      "- float nextDashTime, invincibleUntil"],
+     ["- Update() : WASD / Shift / E / Pop()",
+      "+ TryDash() : 2-tile + i-frames",
+      "+ TriggerHitInvincibility(sec)",
+      "+ FollowPath(Stack, face) / TryInteract()"]),
+
+    ("GameManager", "Queue + Dictionary + Stack", 405, 390, 480,
+     ["+ Cat / NPC / QuestObject / UIManager",
+      "+ House[] normalHouses / mainHouse",
+      "+ PatrolHazard[] hazards (1->2->3)",
+      "+ GameState state / int stage / hp (3)",
+      "+ int score, combo / float questionTimeLeft",
       "- Queue<House> route  (FIFO 3 random + main)",
       "- Queue<QuestStep> questQueue  (FIFO 3 steps)",
       "- Dictionary<House, string[]> clueBank  (O(1))",
       "- Stack<Vector2Int> currentPath  (LIFO steps)"],
-     ["+ StartGame() / - MakeRoute() / - BuildClueBank()",
-      "+ TalkToNpc() / + Answer(int index)",
-      "+ CompleteMiniQuest(QuestObject obj)",
-      "+ EnterHouse(House h)",
-      "+ RequestPathfinding() / + StartAutoWalk()",
-      "- Win() / - GameOver(reason)"]),
+     ["+ StartGame() / - MakeRoute() / BuildClueBank()",
+      "+ TalkToNpc() / + Answer(idx) / Timeout()",
+      "+ OnHitByHazard(PatrolHazard h)",
+      "+ CompleteMiniQuest(obj)  (+Heal / +Score)",
+      "+ EnterHouse(House h) / + CalculateRank()",
+      "+ RequestPathfinding() / + StartAutoWalk()"]),
 
-    ("UIManager", "", 890, 415, 380,
+    ("UIManager", "", 915, 420, 445,
      ["+ TMP_Text stageText, queueText, clueText",
-      "+ TMP_Text timeText, pathStatusText",
-      "+ Image[] heartIcons (2 HP)",
+      "+ TMP_Text scoreText, dashText, timeText",
+      "+ Image[] heartIcons (3 HP)",
+      "+ GameObject timerBarRoot / Image timerBarFill",
       "+ Button pathButton / Button[] choiceButtons",
       "+ GameObject dialogPanel, overlayPanel"],
-     ["+ SetHearts(hp, maxHp)",
-      "+ SetHud(stage, queue, clue)",
-      "+ SetPathUi(label, active, status)",
+     ["+ SetHearts(hp, maxHp) / + SetScore(s, c)",
+      "+ SetDashStatus(ready, cd) / SetHud(...)",
+      "+ SetQuestionTimer(left, max)",
       "+ ShowQuestion(...) / + ShowMessage(...)",
       "+ ShowOverlay(...) / + static FixThai(s)"]),
 
-    ("MathQuestion", "HashSet", 20, 695, 340,
+    ("MathQuestion", "HashSet", 20, 695, 365,
      ["+ string text / + int answer",
       "+ int[] choices / + int correctIndex"],
      ["+ static Create(level)",
       "- MakeChoices() : HashSet<int>"]),
 
-    ("MainMenu", "", 890, 745, 380,
+    ("MainMenu", "", 915, 780, 445,
      ["+ Button play, howTo, quit",
-      "+ GameObject howToPanel",
-      "+ TMP_Text bestText"],
+      "+ GameObject howToPanel, bestBadge",
+      "+ AudioPanel audioPanel",
+      "+ TMP_Text bestText (Rank + Score + Time)"],
      ["+ Play() : LoadScene(\"Game\")",
-      "+ OpenHowTo() / CloseHowTo()",
-      "+ Quit()"]),
+      "+ OpenHowTo() / CloseHowTo() / Quit()"]),
 
-    ("Effects", "", 20, 935, 325,
+    ("Effects", "", 20, 990, 315,
      ["+ static Effects instance",
       "+ Sprite star, heart, dust, smoke, confetti"],
      ["+ Shake(power, time) / + Spawn(...)",
       "+ Burst(...) / + Dust() / + Puff()",
       "+ Confetti() / + static PopScale(t)"]),
 
-    ("Particle", "", 415, 935, 245,
+    ("Particle", "", 395, 990, 250,
      ["+ Vector3 velocity",
       "+ float gravity, spin, grow, life"],
      ["- Update() : move, fade, destroy"]),
 
-    ("SoundManager", "Dictionary cache", 665, 935, 315,
+    ("SoundManager", "Dictionary cache", 675, 990, 325,
      ["- AudioSource sfx, music",
       "- Dictionary<string, AudioClip> clips",
       "+ float bgmVolume, sfxVolume / muted"],
      ["+ static Play(name, volume)",
       "+ static SetBgm / SetSfx / ToggleMute"]),
 
-    ("AudioPanel", "", 1020, 935, 250,
+    ("AudioPanel", "", 1065, 990, 295,
      ["+ Slider bgmSlider, sfxSlider",
       "+ Button toggleButton, muteButton"],
-     ["+ TogglePanel() / Refresh()"]),
+     ["+ TogglePanel() / ClosePanel() / Refresh()"]),
 
-    ("Fader", "", 1015, 1185, 255,
-     ["- float alpha / - string nextScene"],
-     ["+ static LoadScene(name)"]),
-
-    ("UIPop", "", 20, 1185, 180,
+    ("UIPop", "", 20, 1195, 190,
      ["+ float delay, duration"],
      ["+ Play()"]),
 
-    ("ButtonBounce", "", 215, 1185, 210,
+    ("ButtonBounce", "", 230, 1195, 215,
      ["- float targetScale"],
      ["+ OnPointerEnter / Exit"]),
 
-    ("Bob", "", 440, 1185, 180,
+    ("Bob", "", 465, 1195, 190,
      ["+ float height, speed"],
      ["- Update() : sin wave"]),
 
-    ("Butterfly", "", 635, 1185, 180,
+    ("Butterfly", "", 675, 1195, 200,
      ["+ Sprite[] frames"],
-     ["- NewTarget()"]),
+     ["- NewTarget() (fireflies)"]),
 
-    ("Chimney", "", 830, 1185, 170,
+    ("Chimney", "", 895, 1195, 185,
      ["+ float interval"],
      ["- Update() : smoke"]),
+
+    ("Fader", "", 1100, 1195, 260,
+     ["- float alpha / string nextScene"],
+     ["+ static LoadScene(name)"]),
 ]
 
 # from, to, label, kind  (kind: inherit | assoc)
@@ -137,6 +152,7 @@ LINKS = [
     ("GameManager", "NPC", "1", "assoc"),
     ("GameManager", "QuestObject", "1", "assoc"),
     ("GameManager", "House", "4 (Queue+Dict)", "assoc"),
+    ("GameManager", "PatrolHazard", "3 (Queue)", "assoc"),
     ("GameManager", "UIManager", "1", "assoc"),
     ("GameManager", "MathQuestion", "creates", "assoc"),
     ("MainMenu", "GameManager", "load scene", "assoc"),
@@ -146,17 +162,22 @@ LINKS = [
     ("AudioPanel", "SoundManager", "controls", "assoc"),
 ]
 
+GREEN_ST = (212, 237, 218)
 FILL = {
     "abstract": (255, 222, 186),
-    "Queue + Dictionary + Stack": (212, 237, 218),
-    "Pathfinding: Stack + BFS": (212, 237, 218),
-    "HashSet": (212, 237, 218),
-    "Dictionary cache": (212, 237, 218),
+    "Queue + Dictionary + Stack": GREEN_ST,
+    "Pathfinding: Stack + BFS": GREEN_ST,
+    "Circular Queue": GREEN_ST,
+    "Stack Pop + Dash": GREEN_ST,
+    "HashSet": GREEN_ST,
+    "Dictionary cache": GREEN_ST,
 }
 FILL_HEX = {
     "abstract": "#ffdeba",
     "Queue + Dictionary + Stack": "#d4edda",
     "Pathfinding: Stack + BFS": "#d4edda",
+    "Circular Queue": "#d4edda",
+    "Stack Pop + Dash": "#d4edda",
     "HashSet": "#d4edda",
     "Dictionary cache": "#d4edda",
 }
@@ -204,7 +225,7 @@ def drawio(path):
         )
         nid += 1
     xml = (
-        '<mxfile host="app.diagrams.net"><diagram name="CatMathHouse"><mxGraphModel grid="1" gridSize="10"><root>'
+        '<mxfile host="app.diagrams.net"><diagram name="CatMathHouse_2_0"><mxGraphModel grid="1" gridSize="10"><root>'
         '<mxCell id="0"/><mxCell id="1" parent="0"/>' + "".join(cells) + '</root></mxGraphModel></diagram></mxfile>'
     )
     with open(path, "w", encoding="utf8") as fp:
@@ -212,7 +233,7 @@ def drawio(path):
 
 
 def png(path):
-    W, H = 1290, 1345
+    W, H = 1380, 1365
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     f = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 13)
@@ -275,13 +296,12 @@ def png(path):
             d.text((x + 8, yy), s, fill="black", font=f)
             yy += LINE_H
 
-    # Legend at bottom
-    d.rectangle((20, 1305, 36, 1321), fill=(255, 222, 186), outline=(40, 40, 40))
-    d.text((44, 1306), "Abstract Base Class", fill=(40, 40, 40), font=fi)
-    d.rectangle((195, 1305, 211, 1321), fill=(212, 237, 218), outline=(40, 40, 40))
-    d.text((219, 1306), "Data Structure Class (Queue / Dictionary / Stack / HashSet)", fill=(40, 40, 40), font=fi)
-    d.rectangle((610, 1305, 626, 1321), fill=(218, 232, 252), outline=(40, 40, 40))
-    d.text((634, 1306), "Game / UI / Helper Class", fill=(40, 40, 40), font=fi)
+    d.rectangle((20, 1322, 36, 1338), fill=(255, 222, 186), outline=(40, 40, 40))
+    d.text((44, 1323), "Abstract Base Class", fill=(40, 40, 40), font=fi)
+    d.rectangle((195, 1322, 211, 1338), fill=GREEN_ST, outline=(40, 40, 40))
+    d.text((219, 1323), "Data Structure Class (Queue / Circular Queue / Dictionary / Stack / HashSet)", fill=(40, 40, 40), font=fi)
+    d.rectangle((700, 1322, 716, 1338), fill=(218, 232, 252), outline=(40, 40, 40))
+    d.text((724, 1323), "Game / UI / Helper Class", fill=(40, 40, 40), font=fi)
 
     img.save(path)
 

@@ -12,10 +12,12 @@ public class UIManager : MonoBehaviour
     public TMP_Text stageText;
     public TMP_Text queueText;
     public TMP_Text clueText;
+    public TMP_Text scoreText;
+    public TMP_Text dashText;
     public GameObject toastPanel;
     public TMP_Text toastText;
     public TMP_Text timeText;
-    public Image flashImage;     // จอแดงแว้บตอนตอบผิด
+    public Image flashImage;     // จอแว้บตอนตอบผิดหรือโดนศัตรู
     public Image[] heartIcons;
     public Sprite heartFull;
     public Sprite heartEmpty;
@@ -25,7 +27,7 @@ public class UIManager : MonoBehaviour
     public TMP_Text pathButtonText;
     public TMP_Text pathStatusText;
 
-    [Header("Dialog")]
+    [Header("Dialog & Question Timer")]
     public GameObject dialogPanel;
     public Image portraitImage;
     public Sprite catPortrait;
@@ -34,6 +36,9 @@ public class UIManager : MonoBehaviour
     public TMP_Text nameText;
     public TMP_Text bodyText;
     public TMP_Text hintText;
+    public GameObject timerBarRoot;
+    public Image timerBarFill;
+    public TMP_Text timerBarText;
     public Button[] choiceButtons;
     public TMP_Text[] choiceTexts;
 
@@ -67,6 +72,7 @@ public class UIManager : MonoBehaviour
         dialogPanel.SetActive(false);
         overlayPanel.SetActive(false);
         if (toastPanel != null) toastPanel.SetActive(false);
+        if (timerBarRoot != null) timerBarRoot.SetActive(false);
     }
 
     void Update()
@@ -77,13 +83,13 @@ public class UIManager : MonoBehaviour
             if (toastPanel != null) toastPanel.SetActive(false);
         }
 
-        flashAlpha = Mathf.MoveTowards(flashAlpha, 0, Time.deltaTime * 1.5f);
+        flashAlpha = Mathf.MoveTowards(flashAlpha, 0, Time.deltaTime * 1.6f);
         flashImage.color = new Color(flashImage.color.r, flashImage.color.g, flashImage.color.b, flashAlpha);
 
-        bodyText.maxVisibleCharacters = (int)((Time.time - typeStart) * 75);
+        bodyText.maxVisibleCharacters = (int)((Time.time - typeStart) * 125);
 
         // ถ้าเปิดแผงปรับเสียงอยู่ ปล่อยให้ AudioPanel จัดการ Esc ก่อน
-        if (audioPanel != null && audioPanel.IsOpen()) return;
+        if (IsAudioOpen()) return;
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -121,10 +127,19 @@ public class UIManager : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Space)) gm.StartAutoWalk();
     }
 
+    public bool IsAudioOpen()
+    {
+        return audioPanel != null && audioPanel.IsOpen();
+    }
+
+    public bool IsQuestionActive()
+    {
+        return dialogPanel.activeSelf && isQuestion;
+    }
+
     public bool IsDialogOpen()
     {
-        bool audioOpen = audioPanel != null && audioPanel.IsOpen();
-        return dialogPanel.activeSelf || overlayPanel.activeSelf || audioOpen;
+        return dialogPanel.activeSelf || overlayPanel.activeSelf || IsAudioOpen();
     }
 
     public static string FixThai(string s)
@@ -153,6 +168,29 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    public void SetScore(int score, int combo)
+    {
+        if (scoreText == null) return;
+        string txt = "คะแนน " + score;
+        if (combo >= 2) txt += "  <color=#9EFFA4>x" + combo + "</color>";
+        scoreText.text = FixThai(txt);
+    }
+
+    public void SetDashStatus(bool ready, float cooldownLeft)
+    {
+        if (dashText == null) return;
+        if (ready)
+        {
+            dashText.text = FixThai("พุ่งตัว [Shift]: พร้อม!");
+            dashText.color = new Color(0.62f, 1f, 0.72f);
+        }
+        else
+        {
+            dashText.text = FixThai("พุ่งตัว: " + cooldownLeft.ToString("0.0") + "วิ");
+            dashText.color = new Color(0.82f, 0.76f, 0.94f);
+        }
+    }
+
     public void SetHud(string stage, string queueLine, string clueLine)
     {
         stageText.text = FixThai(stage);
@@ -166,7 +204,7 @@ public class UIManager : MonoBehaviour
         if (pathButton != null)
         {
             Image img = pathButton.GetComponent<Image>();
-            if (img != null) img.color = activeStyle ? new Color(0.98f, 0.68f, 0.32f) : new Color(0.52f, 0.5f, 0.45f);
+            if (img != null) img.color = activeStyle ? new Color(0.97f, 0.67f, 0.28f) : new Color(0.42f, 0.39f, 0.52f);
         }
         if (pathStatusText != null) pathStatusText.text = FixThai(statusLine);
     }
@@ -175,7 +213,7 @@ public class UIManager : MonoBehaviour
     {
         if (toastPanel != null) toastPanel.SetActive(true);
         toastText.text = FixThai(msg);
-        toastTime = Time.time + 2.8f;
+        toastTime = Time.time + 3.0f;
         GameObject popTarget = toastPanel != null ? toastPanel : toastText.gameObject;
         UIPop pop = popTarget.GetComponent<UIPop>();
         if (pop != null) pop.Play();
@@ -189,14 +227,16 @@ public class UIManager : MonoBehaviour
     public void Flash(Color color)
     {
         flashImage.color = color;
-        flashAlpha = 0.45f;
+        flashAlpha = 0.42f;
     }
 
-    public void ShowQuestion(string speaker, string text, int[] choices)
+    public void ShowQuestion(string speaker, string text, int[] choices, float maxSeconds)
     {
         OpenDialog(speaker, text);
         isQuestion = true;
-        hintText.text = FixThai("กดเลข 1-4 หรือคลิกเพื่อตอบ");
+        if (timerBarRoot != null) timerBarRoot.SetActive(true);
+        SetQuestionTimer(maxSeconds, maxSeconds);
+        hintText.text = FixThai("กดเลข 1-4 หรือคลิกเพื่อตอบให้ทันเวลา!");
         for (int i = 0; i < choiceButtons.Length; i++)
         {
             choiceButtons[i].gameObject.SetActive(true);
@@ -204,11 +244,31 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    public void SetQuestionTimer(float timeLeft, float maxSeconds)
+    {
+        if (timerBarFill == null || timerBarText == null) return;
+        float ratio = maxSeconds > 0 ? Mathf.Clamp01(timeLeft / maxSeconds) : 0f;
+        timerBarFill.rectTransform.anchorMax = new Vector2(ratio, 1f);
+
+        if (ratio > 0.5f) timerBarFill.color = new Color(0.98f, 0.78f, 0.32f);
+        else if (ratio > 0.28f) timerBarFill.color = new Color(1f, 0.52f, 0.24f);
+        else timerBarFill.color = new Color(0.98f, 0.26f, 0.34f);
+
+        timerBarText.text = FixThai("เวลา " + Mathf.CeilToInt(Mathf.Max(0f, timeLeft)) + " วิ");
+    }
+
+    public void CancelQuestion()
+    {
+        isQuestion = false;
+        if (timerBarRoot != null) timerBarRoot.SetActive(false);
+    }
+
     public void ShowMessage(string speaker, string text, Action next)
     {
         OpenDialog(speaker, text);
         isQuestion = false;
         onNext = next;
+        if (timerBarRoot != null) timerBarRoot.SetActive(false);
         hintText.text = FixThai("กด Enter / E เพื่อไปต่อ");
         foreach (Button b in choiceButtons) b.gameObject.SetActive(false);
     }
@@ -233,12 +293,14 @@ public class UIManager : MonoBehaviour
     {
         if (!isQuestion) return;
         isQuestion = false;
+        if (timerBarRoot != null) timerBarRoot.SetActive(false);
         gm.Answer(index);
     }
 
     public void PressContinue()
     {
         dialogPanel.SetActive(false);
+        if (timerBarRoot != null) timerBarRoot.SetActive(false);
         closeFrame = Time.frameCount;
         Action next = onNext;
         onNext = null;
@@ -248,6 +310,7 @@ public class UIManager : MonoBehaviour
     public void ShowOverlay(string title, string text, string button, Action onButton)
     {
         dialogPanel.SetActive(false);
+        if (timerBarRoot != null) timerBarRoot.SetActive(false);
         overlayPanel.SetActive(true);
         overlayTitle.text = FixThai(title);
         overlayText.text = FixThai(text);

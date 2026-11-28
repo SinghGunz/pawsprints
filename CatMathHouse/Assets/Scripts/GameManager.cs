@@ -13,8 +13,9 @@ public class GameManager : MonoBehaviour
     public QuestObject questObject;
     public UIManager ui;
     public Transform catStart;
-    public House[] normalHouses;   // บ้าน 3 หลังที่สุ่มลำดับ
-    public House mainHouse;        // บ้านหลัก อยู่ลำดับสุดท้ายเสมอ
+    public House[] normalHouses;     // บ้าน 3 หลังที่สุ่มลำดับ
+    public House mainHouse;          // บ้านหลัก อยู่ลำดับสุดท้ายเสมอ
+    public PatrolHazard[] hazards;   // วิญญาณพายุลาดตระเวน (Queue วงกลม)
 
     [Header("Sprites")]
     public Sprite keySprite;
@@ -23,17 +24,21 @@ public class GameManager : MonoBehaviour
     public Sprite pathDotSprite;
 
     [Header("Game Rules")]
-    public int maxHp = 2;          // หัวใจ 2 ดวง ผิดลด 1 หมดค่อย Game Over
-    public int maxCompass = 2;     // เข็มทิศนำทางบ้าน [P] ใช้ได้ 2 ครั้งต่อเกม (มินิเควสฟรี)
+    public int maxHp = 3;            // หัวใจ 3 ดวง สมดุลกับศัตรูลาดตระเวน + จับเวลาตอบโจทย์
+    public int maxCompass = 2;       // เข็มทิศนำทางบ้าน [P] ใช้ได้ 2 ครั้งต่อเกม (มินิเควสฟรี)
 
     public GameState state;
-    public int stage = 0;          // 0 - 3
-    public int hp = 2;
+    public int stage = 0;            // 0 - 3
+    public int hp = 3;
+    public int score = 0;
+    public int combo = 0;
     public int compassLeft = 2;
     public House targetHouse;
     public MathQuestion question;
     public string currentClue = "";
     public float playTime = 0;
+    public float questionTimeLeft = 0;
+    public float questionTimeMax = 15f;
 
     // --- 4 โครงสร้างข้อมูลหลักที่ขับเคลื่อนเกม ---
     // 1. Queue<House>: ลำดับบ้าน 3 หลังสุ่ม + บ้านหลักท้ายคิว (FIFO ไม่ซ้ำเดิม)
@@ -48,6 +53,7 @@ public class GameManager : MonoBehaviour
     Queue<QuestKind> miniQuestPool = new Queue<QuestKind>();
     QuestKind pendingQuestKind;
     int currentClueIndex = 0;
+    int lastTickSec = -1;
     bool houseGuidedThisStage = false;
     List<GameObject> pathMarkers = new List<GameObject>();
     House lastFirstHouse = null;
@@ -70,8 +76,36 @@ public class GameManager : MonoBehaviour
         if (state == GameState.FindNpc || state == GameState.Question
             || state == GameState.MiniQuest || state == GameState.GoToHouse)
         {
-            playTime += Time.deltaTime;
-            ui.SetTime(TimeText(playTime));
+            if (!ui.IsAudioOpen())
+            {
+                playTime += Time.deltaTime;
+                ui.SetTime(TimeText(playTime));
+            }
+        }
+
+        // อัปเดตสถานะ Dash บน HUD
+        if (cat != null && ui != null)
+        {
+            ui.SetDashStatus(cat.IsDashReady(), cat.DashCooldownLeft());
+        }
+
+        // นับถอยหลังตอนตอบโจทย์คณิตศาสตร์
+        if (state == GameState.Question && ui.IsQuestionActive() && !ui.IsAudioOpen())
+        {
+            questionTimeLeft -= Time.deltaTime;
+            ui.SetQuestionTimer(questionTimeLeft, questionTimeMax);
+
+            int sec = Mathf.CeilToInt(questionTimeLeft);
+            if (sec <= 4 && sec >= 1 && sec != lastTickSec)
+            {
+                lastTickSec = sec;
+                SoundManager.Play("tick", 0.72f);
+            }
+
+            if (questionTimeLeft <= 0f)
+            {
+                OnQuestionTimeout();
+            }
         }
     }
 
@@ -90,6 +124,15 @@ public class GameManager : MonoBehaviour
     public int QueueCount() { return questQueue.Count; }
     public int PathCount() { return currentPath.Count; }
 
+    public int ActiveHazardCount()
+    {
+        if (hazards == null) return 0;
+        int n = 0;
+        foreach (PatrolHazard h in hazards)
+            if (h != null && h.gameObject.activeSelf) n++;
+        return n;
+    }
+
     // จับคู่บ้านแต่ละหลังกับชุดปริศนาคำใบ้ 3 ประโยคไว้ใน Dictionary (ไม่บอกชื่อสีและไม่บอกทิศตรงๆ)
     void BuildClueBank()
     {
@@ -104,16 +147,16 @@ public class GameManager : MonoBehaviour
                 clueBank[h] = new[]
                 {
                     "หลังคาสีเหมือนผลแอปเปิ้ลสุกและหัวใจดวงน้อย",
-                    "บ้านหลังเล็กที่ผนังขาวสะอาดราวกับก้อนเมฆ ไม่ใช่อิฐและไม่ใช่ไม้",
-                    "หลังคาร้อนแรงดั่งเปลวไฟ แต่หน้าต่างสีใสเย็นตา"
+                    "บ้านหลังเล็กที่ผนังครีมสะอาดตา มีบานหน้าต่างไม้เปิดคู่และกระถางดอกไม้หน้าประตู",
+                    "หลังคาสีร้อนแรงดั่งเปลวไฟ แต่หน้าต่างสีใสเย็นตา"
                 };
             }
             else if (h.displayName.Contains("ฟ้า"))
             {
                 clueBank[h] = new[]
                 {
-                    "บ้านที่ผนังเรียงซ้อนกันเป็นก้อนดินเผาทีละชั้นอย่างแข็งแรง",
-                    "หลังคาสีเดียวกับน้ำทะเลและท้องฟ้ายามบ่าย",
+                    "บ้านที่ผนังเรียงซ้อนกันเป็นก้อนอิฐดินเผาทีละชั้นอย่างแข็งแรง",
+                    "หลังคาสีเดียวกับน้ำทะเลและท้องฟ้ายามใกล้ค่ำ มีเถาวัลย์เขียวเลื้อยบนผนัง",
                     "บ้านหลังเดียวในหมู่บ้านที่ก่อผนังด้วยก้อนอิฐทั้งหลัง"
                 };
             }
@@ -121,17 +164,17 @@ public class GameManager : MonoBehaviour
             {
                 clueBank[h] = new[]
                 {
-                    "หลังคาสีเดียวกับรวงข้าวสุกและแสงแดดยามเช้า",
-                    "กลิ่นไม้ธรรมชาติโชยมาจากแผ่นไม้เรียงตัวบนผนังบ้านหลังนี้",
-                    "กระท่อมไม้แสนอบอุ่น มีถังไม้ใบเล็กตั้งอยู่ข้างผนัง"
+                    "หลังคาสีเดียวกับรวงข้าวสุกและแสงอาทิตย์ยามเย็น",
+                    "กลิ่นไม้ธรรมชาติโชยมาจากท่อนซุงที่เรียงซ้อนกันเป็นผนังบ้านหลังนี้",
+                    "กระท่อมไม้แสนอบอุ่น มีถังไม้ใบเล็กตั้งอยู่ข้างประตู"
                 };
             }
             else
             {
                 clueBank[h] = new[]
                 {
-                    "บ้านที่กำลังก่อไฟอุ่นๆ จนมีกลุ่มควันสีขาวลอยขึ้นฟ้า",
-                    "บ้านที่แขวนป้ายรูปดาวสีทองไว้เหนือประตูต้อนรับเจ้าเหมียว",
+                    "บ้านที่กำลังก่อไฟอุ่นๆ จนมีกลุ่มควันสีขาวลอยขึ้นสู่ท้องฟ้ายามเย็น",
+                    "บ้านที่แขวนป้ายรูปดาวสีทองไว้เหนือประตูสีแดงต้อนรับเจ้าเหมียว",
                     "หลังคาสีเดียวกับดอกลาเวนเดอร์และพวงองุ่นสุก กว้างใหญ่กว่าทุกหลัง"
                 };
             }
@@ -145,12 +188,17 @@ public class GameManager : MonoBehaviour
         MakeMiniQuestPool();
         stage = 0;
         hp = maxHp;
+        score = 0;
+        combo = 0;
         compassLeft = maxCompass;
         playTime = 0;
         ClearPath();
         HideQuestObject();
+        SetHazardsCount(0);
+        cat.ResetSkills();
         cat.Teleport(catStart.position, Vector2.down);
         ui.SetHearts(hp, maxHp);
+        ui.SetScore(score, combo);
         ui.SetTime("00:00");
 
         if (!playedIntro)
@@ -164,19 +212,19 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // บทนำเรื่องราวสั้นๆ ให้ผู้เล่นอินกับ "น้องส้ม" และ "หมู่บ้านเมเปิ้ล"
+    // บทนำเรื่องราวสั้นๆ ให้ผู้เล่นอินกับ "น้องส้ม" และ "หมู่บ้านเมเปิ้ลยามสนธยา"
     void PlayIntroStory()
     {
         state = GameState.Story;
         npc.gameObject.SetActive(false);
         ui.SetHud("บทนำ", "คิวภารกิจ: เตรียมออกเดินทาง", "ความทรงจำ: 0/4");
         ui.ShowMessage("น้องส้ม",
-            "เหมียว... ที่นี่ที่ไหนกันนะ?\nเมื่อคืนลมพายุพัดแรงจนหลงทาง แถมปลอกคอบอกทางก็หล่นหายไปด้วย...",
+            "เหมียว... ท้องฟ้าเริ่มเปลี่ยนเป็นสีสนธยาแล้ว ที่นี่ที่ไหนกันนะ?\nเมื่อกี้ลมพายุพัดแรงจนหลงทาง แถมยังมี <color=#C996FF>วิญญาณพายุ</color> ลอยป้วนเปี้ยนอยู่ด้วย!",
             () =>
             {
                 SpawnNpcNearCat();
                 ui.ShowMessage(npc.displayName,
-                    "ไม่ต้องกลัวนะน้องส้ม! ลุงชื่อ <color=#FFE07A>คุณลุงฮูก</color> แห่งหมู่บ้านเมเปิ้ล\nช่วยลุงแก้ปริศนาและเก็บความทรงจำจากบ้านทั้ง 4 หลัง แล้วหนูจะจำทางกลับบ้านได้แน่นอน!",
+                    "ไม่ต้องกลัวนะน้องส้ม! ลุงชื่อ <color=#FFE07A>คุณลุงฮูก</color> แห่งหมู่บ้านเมเปิ้ล\nช่วยลุงแก้ปริศนาเก็บความทรงจำจากบ้านทั้ง 4 หลัง ก่อนฟ้าจะมืดสนิท แล้วกด <color=#8FE8FF>Shift</color> พุ่งหลบวิญญาณพายุได้นะ!",
                     NextStage);
             });
     }
@@ -203,7 +251,7 @@ public class GameManager : MonoBehaviour
         route.Enqueue(mainHouse);
     }
 
-    // สุ่มคิวมินิเควสทั้ง 3 แบบ (กุญแจ, ปลาทู, กล่องคำใบ้) ให้ได้เล่นครบใน 1 รอบ
+    // สุ่มคิวมินิเควสทั้ง 3 แบบ (กุญแจ, ปลาทูซน, กล่องปริศนา) ให้ได้เล่นครบใน 1 รอบ
     void MakeMiniQuestPool()
     {
         List<QuestKind> list = new List<QuestKind> { QuestKind.Key, QuestKind.Fish, QuestKind.ClueBox };
@@ -220,12 +268,31 @@ public class GameManager : MonoBehaviour
         foreach (QuestKind k in list) miniQuestPool.Enqueue(k);
     }
 
+    void SetHazardsCount(int count)
+    {
+        if (hazards == null) return;
+        for (int i = 0; i < hazards.Length; i++)
+        {
+            if (hazards[i] == null) continue;
+            bool active = i < count;
+            hazards[i].gameObject.SetActive(active);
+            if (active)
+            {
+                hazards[i].ResetPatrol(cat.transform.position);
+            }
+        }
+    }
+
     void NextStage()
     {
         targetHouse = route.Dequeue();
         houseGuidedThisStage = false;
         ClearPath();
         HideQuestObject();
+
+        // ความท้าทายเพิ่มขึ้นตามด่าน: ด่าน 1 = 1 ตัว, ด่าน 2 = 2 ตัว, ด่าน 3-4 = 3 ตัว
+        int hazardCount = stage == 0 ? 1 : (stage == 1 ? 2 : 3);
+        SetHazardsCount(hazardCount);
 
         // สร้างคิวภารกิจ 3 ขั้นประจำด่านนี้
         questQueue.Clear();
@@ -237,23 +304,26 @@ public class GameManager : MonoBehaviour
         state = GameState.FindNpc;
         SpawnNpcNearCat();
         RefreshHud();
-        ui.Toast("ความทรงจำชิ้นที่ " + (stage + 1) + "/4 — เดินไปกด E คุยกับคุณลุงฮูกเลย!");
+        ui.Toast("ด่าน " + (stage + 1) + "/4 — ระวังวิญญาณพายุ " + hazardCount + " ตัว! เดินไปกด E คุยคุณลุงฮูก");
     }
 
     void SpawnNpcNearCat()
     {
+        npc.gameObject.SetActive(false);
+        Physics2D.SyncTransforms();
+
         Vector3[] around = { Vector3.right, Vector3.left, Vector3.up, Vector3.down };
         Vector3 pos = cat.transform.position + Vector3.right;
         foreach (Vector3 d in around)
         {
-            if (Physics2D.OverlapPoint(cat.transform.position + d) == null)
+            Vector3 c = cat.transform.position + d;
+            if (c.x >= 1 && c.x <= 15 && c.y >= 1 && c.y <= 11 && Physics2D.OverlapPoint(c) == null)
             {
-                pos = cat.transform.position + d;
+                pos = c;
                 break;
             }
         }
         npc.transform.position = pos;
-        npc.gameObject.SetActive(false);
         npc.gameObject.SetActive(true);
         Physics2D.SyncTransforms();
         Effects.instance.Puff(pos);
@@ -286,16 +356,44 @@ public class GameManager : MonoBehaviour
     {
         state = GameState.Question;
         question = MathQuestion.Create(stage);
+        questionTimeMax = stage == 0 ? 15f : (stage <= 2 ? 12f : 10f);
+        questionTimeLeft = questionTimeMax;
+        lastTickSec = -1;
         SoundManager.Play("talk");
 
         string hello;
-        if (!firstTry) hello = "ไม่เป็นไรนะน้องส้ม! ลองตั้งสมาธิแก้ข้อใหม่นี้ดู";
-        else if (stage == 0) hello = "มาเก็บความทรงจำชิ้นแรกกัน! ตอบโจทย์อุ่นเครื่องนี้ให้ถูกนะ";
-        else if (stage == 1) hello = "เพื่อนบ้านเริ่มจำเสียงกระดิ่งของหนูได้แล้ว! ข้อนี้ยากขึ้นอีกนิดนะ";
+        if (!firstTry) hello = "ไม่เป็นไรนะน้องส้ม! ตั้งสติแล้วแก้ข้อใหม่ให้ทันเวลานะ";
+        else if (stage == 0) hello = "มาเก็บความทรงจำชิ้นแรกกัน! ตอบให้ไวจะได้โบนัสคอมโบด้วยนะ";
+        else if (stage == 1) hello = "วิญญาณพายุเพิ่มขึ้นแล้ว! รีบแก้โจทย์นี้ก่อนฟ้าจะมืดกว่าเดิม";
         else if (stage == 2) hello = "น้องส้มได้กลิ่นนมอุ่นๆ ลอยมาไกลๆ ไหม? ผ่านด่านนี้ก็จะใกล้บ้านแล้ว!";
-        else hello = "ปริศนาสุดท้ายแล้วน้องส้ม! บ้านที่มีคนจุดเตาผิงรอหนูกำลังเรียกหาอยู่!";
+        else hello = "ปริศนาสุดท้ายแล้วน้องส้ม! มีเวลาเพียง 10 วินาที ลุยเลย!";
 
-        ui.ShowQuestion(npc.displayName, hello + "\n<size=40><color=#FFE07A>" + question.text + "</color></size>", question.choices);
+        ui.ShowQuestion(npc.displayName, hello + "\n<size=38><color=#FFE07A>" + question.text + "</color></size>", question.choices, questionTimeMax);
+    }
+
+    void OnQuestionTimeout()
+    {
+        if (state != GameState.Question) return;
+        ui.CancelQuestion();
+        hp--;
+        combo = 0;
+        ui.SetHearts(hp, maxHp);
+        ui.SetScore(score, combo);
+        SoundManager.Play("wrong");
+        Effects.instance.Shake(0.25f, 0.4f);
+        ui.Flash(new Color(1, 0.25f, 0.25f));
+        string correct = question.text.Replace("?", question.answer.ToString());
+
+        if (hp <= 0)
+        {
+            ui.ShowMessage(npc.displayName, "หมดเวลาแล้ว! คำตอบคือ " + correct + "\n<color=#FF8A7A>หัวใจหมดแล้ว ลองเริ่มออกเดินทางใหม่อีกครั้งนะ</color>",
+                () => GameOver("หมดเวลาตอบโจทย์! หัวใจหมดครบ " + maxHp + " ดวง", 0));
+        }
+        else
+        {
+            ui.ShowMessage(npc.displayName, "หมดเวลาแล้ว! คำตอบคือ " + correct + "\n<color=#FF8A7A>เหลือหัวใจ " + hp + " ดวง</color> มาลองข้อใหม่กัน!",
+                () => AskQuestion(false));
+        }
     }
 
     public void Answer(int index)
@@ -305,7 +403,9 @@ public class GameManager : MonoBehaviour
         if (index != question.correctIndex)
         {
             hp--;
+            combo = 0;
             ui.SetHearts(hp, maxHp);
+            ui.SetScore(score, combo);
             SoundManager.Play("wrong");
             Effects.instance.Shake(0.25f, 0.4f);
             ui.Flash(new Color(1, 0.25f, 0.25f));
@@ -314,7 +414,7 @@ public class GameManager : MonoBehaviour
             if (hp <= 0)
             {
                 ui.ShowMessage(npc.displayName, "ผิดจ้า! " + correct + "\n<color=#FF8A7A>หัวใจหมดแล้ว ลองเริ่มออกเดินทางใหม่อีกครั้งนะ</color>",
-                    () => GameOver("หัวใจหมด! ตอบโจทย์ผิดครบ " + maxHp + " ครั้ง", 0));
+                    () => GameOver("หัวใจหมด! พลาดครบ " + maxHp + " ดวง", 0));
             }
             else
             {
@@ -324,7 +424,13 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        // ตอบถูก: Dequeue ขั้นคุยออก และสุ่มปริศนาคำใบ้จาก Dictionary
+        // ตอบถูก: คำนวณโบนัสความเร็ว + คอมโบ, Dequeue ขั้นคุยออก และสุ่มปริศนาคำใบ้จาก Dictionary
+        combo++;
+        int speedBonus = Mathf.Max(0, Mathf.RoundToInt(questionTimeLeft * 25f));
+        int gain = 200 + speedBonus + (combo - 1) * 100;
+        score += gain;
+        ui.SetScore(score, combo);
+
         SoundManager.Play("correct");
         Effects.instance.Burst(Effects.instance.star, npc.transform.position + Vector3.up * 0.5f, 10, 3f, Color.white);
         if (questQueue.Count > 0) questQueue.Dequeue();
@@ -334,9 +440,34 @@ public class GameManager : MonoBehaviour
         currentClue = clues[currentClueIndex];
 
         pendingQuestKind = miniQuestPool.Count > 0 ? miniQuestPool.Dequeue() : (QuestKind)Random.Range(0, 3);
-        string msg = "เก่งมากน้องส้ม! ปริศนาคำใบ้ของบ้านหลังนี้คือ:\n<color=#FFE07A>\"" + currentClue + "\"</color>"
-            + "\nแต่ก่อนเข้าบ้าน ช่วยทำมินิเควส: <color=#8FE8FF>" + MiniQuestTitle(pendingQuestKind) + "</color> ก่อนนะ!";
+        string msg = "เก่งมากน้องส้ม! <color=#9EFFA4>+" + gain + " คะแนน (คอมโบ x" + combo + ")</color>\nปริศนาคำใบ้: <color=#FFE07A>\"" + currentClue + "\"</color>"
+            + "\nก่อนเข้าบ้าน ช่วยทำมินิเควส: <color=#8FE8FF>" + MiniQuestTitle(pendingQuestKind) + "</color> ก่อนนะ!";
         ui.ShowMessage(npc.displayName, msg, StartMiniQuest);
+    }
+
+    // โดนวิญญาณพายุชนระหว่างเดินบนแมพ
+    public void OnHitByHazard(PatrolHazard hazard)
+    {
+        if (!CanMove() || cat.IsInvincible()) return;
+
+        hp--;
+        combo = 0;
+        ui.SetHearts(hp, maxHp);
+        ui.SetScore(score, combo);
+        SoundManager.Play("hit", 0.9f);
+        Effects.instance.Shake(0.28f, 0.45f);
+        ui.Flash(new Color(0.68f, 0.2f, 1f));
+        cat.TriggerHitInvincibility(1.5f);
+        ClearPath();
+
+        if (hp <= 0)
+        {
+            GameOver("หัวใจหมด! โดนวิญญาณพายุชนกลางหมู่บ้าน", 0.6f);
+        }
+        else
+        {
+            ui.Toast("โอ๊ย! โดนวิญญาณพายุชน (เหลือหัวใจ " + hp + " ดวง) กด Shift พุ่งหลบได้นะ!");
+        }
     }
 
     void StartMiniQuest()
@@ -345,13 +476,19 @@ public class GameManager : MonoBehaviour
         HideNpc();
         SpawnQuestObject(pendingQuestKind);
         RefreshHud();
-        ui.Toast("มินิเควส: " + MiniQuestTitle(pendingQuestKind) + " (กด P นำทางฟรี!)");
+        if (pendingQuestKind == QuestKind.Fish)
+            ui.Toast("มินิเควส: ไล่จับปลาทูจอมซน! (กด Shift พุ่งจับหรือไล่ต้อนให้จนมุม)");
+        else if (pendingQuestKind == QuestKind.Key)
+            ui.Toast("มินิเควส: เก็บกุญแจในเขตวิญญาณพายุ! (กด Shift พุ่งหลบ + กด P นำทางฟรี)");
+        else
+            ui.Toast("มินิเควส: เปิดกล่องปริศนาเพื่อรับคำใบ้เสริม + ฟื้นฟูหัวใจ/โบนัส!");
     }
 
     // สุ่มช่องว่างบนแมพที่เดินไปถึงได้จริง (เช็คด้วย Pathfinding) เพื่อวางวัตถุมินิเควส
     void SpawnQuestObject(QuestKind kind)
     {
         Vector2Int catPos = cat.GridPos();
+        List<Vector2Int> preferredTiles = new List<Vector2Int>();
         List<Vector2Int> farTiles = new List<Vector2Int>();
         List<Vector2Int> anyTiles = new List<Vector2Int>();
 
@@ -363,16 +500,21 @@ public class GameManager : MonoBehaviour
                 if (cell == catPos || IsDoorTile(cell)) continue;
                 if (Physics2D.OverlapPoint(new Vector2(x, y)) != null) continue;
 
-                // ใช้ Pathfinding เช็คว่าเดินไปข้างๆ ช่องนี้ได้จริง กันบั๊กติดหิน/ต้นไม้
+                // ใช้ Pathfinding เช็คว่าเดินไปข้างๆ ช่องนี้ได้จริง กันบั๊กติดพุ่มไม้/รั้ว/ต้นไม้
                 if (House.FindPath(catPos, cell, true).Count == 0) continue;
 
                 int dist = Mathf.Abs(x - catPos.x) + Mathf.Abs(y - catPos.y);
-                if (dist >= 4) farTiles.Add(cell);
+                if (dist >= 4)
+                {
+                    farTiles.Add(cell);
+                    if (kind == QuestKind.Key && IsNearActiveHazardRoute(cell))
+                        preferredTiles.Add(cell);
+                }
                 anyTiles.Add(cell);
             }
         }
 
-        List<Vector2Int> pool = farTiles.Count > 0 ? farTiles : anyTiles;
+        List<Vector2Int> pool = preferredTiles.Count > 0 ? preferredTiles : (farTiles.Count > 0 ? farTiles : anyTiles);
         Vector2Int chosen = pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : new Vector2Int(8, 6);
 
         questObject.transform.position = new Vector3(chosen.x, chosen.y, 0);
@@ -384,18 +526,38 @@ public class GameManager : MonoBehaviour
         SoundManager.Play("pop");
     }
 
-    bool IsDoorTile(Vector2Int cell)
+    bool IsNearActiveHazardRoute(Vector2Int cell)
+    {
+        if (hazards == null) return false;
+        foreach (PatrolHazard h in hazards)
+        {
+            if (h == null || !h.gameObject.activeSelf || h.waypoints == null) continue;
+            foreach (Vector2Int wp in h.waypoints)
+            {
+                if (Mathf.Abs(cell.x - wp.x) + Mathf.Abs(cell.y - wp.y) <= 2) return true;
+            }
+        }
+        return false;
+    }
+
+    public bool IsDoorTile(Vector2Int cell)
     {
         foreach (House h in normalHouses)
             if (h.DoorGrid() == cell) return true;
         return mainHouse.DoorGrid() == cell;
     }
 
+    public void OnQuestObjectMoved()
+    {
+        if (currentPath.Count > 0) ClearPath();
+        ui.Toast("ปลาทูเด้งหนี! กด Shift พุ่งจับหรือไล่ต้อนเลย (เหลือหนีอีก " + questObject.fleeLeft + " ครั้ง)");
+    }
+
     string MiniQuestTitle(QuestKind kind)
     {
-        if (kind == QuestKind.Key) return "เก็บกุญแจผูกโบว์ที่หล่นอยู่";
-        if (kind == QuestKind.Fish) return "เก็บปลาทูสดเติมพลังให้น้องส้ม";
-        return "เปิดกล่องปริศนารับคำใบ้เสริม";
+        if (kind == QuestKind.Key) return "เก็บกุญแจผูกโบว์ในเขตพายุ";
+        if (kind == QuestKind.Fish) return "ไล่จับปลาทูจอมซน";
+        return "เปิดกล่องปริศนา (คำใบ้เสริม + ฟื้นพลัง)";
     }
 
     Sprite MiniQuestSprite(QuestKind kind)
@@ -411,6 +573,7 @@ public class GameManager : MonoBehaviour
         if (state != GameState.MiniQuest) return;
 
         ClearPath();
+        score += 250;
         SoundManager.Play("quest");
         Sprite fx = obj.kind == QuestKind.Fish ? Effects.instance.heart : Effects.instance.star;
         Effects.instance.Burst(fx, obj.transform.position + Vector3.up * 0.4f, 8, 2.5f, Color.white);
@@ -425,16 +588,32 @@ public class GameManager : MonoBehaviour
             string[] clues = clueBank[targetHouse];
             string bonus = clues[(currentClueIndex + 1) % clues.Length];
             currentClue = currentClue + " / " + bonus;
+
+            string rewardLine;
+            if (hp < maxHp)
+            {
+                hp++;
+                ui.SetHearts(hp, maxHp);
+                Effects.instance.Burst(Effects.instance.heart, cat.transform.position + Vector3.up * 0.5f, 8, 2.4f, Color.white);
+                rewardLine = "<color=#9EFFA4>ฟื้นฟูหัวใจ +1 ดวง!</color>";
+            }
+            else
+            {
+                score += 300;
+                rewardLine = "<color=#9EFFA4>หัวใจเต็มอยู่แล้ว รับโบนัส +300 คะแนน!</color>";
+            }
+            ui.SetScore(score, combo);
             RefreshHud();
-            ui.ShowMessage("กล่องปริศนา", "เปิดกล่องสำเร็จ! ได้คำใบ้เสริมเพิ่มอีก 1 ข้อ:\n<color=#FFE07A>\"" + bonus + "\"</color>\nสังเกตบ้านในหมู่บ้านแล้วไปกด E หน้าประตูเลย!", null);
+            ui.ShowMessage("กล่องปริศนา", "เปิดกล่องสำเร็จ! " + rewardLine + "\nได้คำใบ้เสริมเพิ่ม: <color=#FFE07A>\"" + bonus + "\"</color>\nสังเกตบ้านในหมู่บ้านแล้วไปกด E หน้าประตูเลย!", null);
             return;
         }
 
+        ui.SetScore(score, combo);
         RefreshHud();
         if (obj.kind == QuestKind.Key)
-            ui.Toast("เก็บกุญแจผูกโบว์แล้ว! ไปยืนหน้าประตูบ้านตามคำใบ้แล้วกด E");
+            ui.Toast("เก็บกุญแจผูกโบว์แล้ว (+250)! ไปยืนหน้าประตูบ้านตามคำใบ้แล้วกด E");
         else
-            ui.Toast("งั่มๆ ปลาทูอร่อยจัง! น้องส้มมีแรงเดินหาบ้านตามคำใบ้แล้ว");
+            ui.Toast("จับปลาทูจอมซนได้แล้ว (+250)! น้องส้มมีแรงเดินหาบ้านตามคำใบ้แล้ว");
     }
 
     public void EnterHouse(House house)
@@ -460,7 +639,9 @@ public class GameManager : MonoBehaviour
         if (house != targetHouse)
         {
             hp--;
+            combo = 0;
             ui.SetHearts(hp, maxHp);
+            ui.SetScore(score, combo);
             SoundManager.Play("wrong");
             Effects.instance.Shake(0.3f, 0.5f);
             ui.Flash(new Color(1, 0.25f, 0.25f));
@@ -478,6 +659,8 @@ public class GameManager : MonoBehaviour
 
         ClearPath();
         if (questQueue.Count > 0) questQueue.Dequeue();
+        score += 350;
+        ui.SetScore(score, combo);
         stage++;
         house.Bounce();
         SoundManager.Play("door");
@@ -485,19 +668,22 @@ public class GameManager : MonoBehaviour
 
         if (house.isMainHouse)
         {
+            score += hp * 300;
+            ui.SetScore(score, combo);
+            SetHazardsCount(0);
             PlayEndingStory();
             return;
         }
 
         string[] memories =
         {
-            "ได้ความทรงจำ 1/4! เพื่อนบ้านบอกว่าเห็นน้องส้มวิ่งเล่นแถวทุ่งดอกไม้",
+            "ได้ความทรงจำ 1/4! เพื่อนบ้านบอกว่าเห็นน้องส้มวิ่งผ่านสวนดอกไม้ยามเย็น",
             "ได้ความทรงจำ 2/4! เพื่อนบ้านจำเสียงกระดิ่งปลอกคอของหนูได้แล้ว",
-            "ได้ความทรงจำ 3/4! กลิ่นนมอุ่นๆ ใกล้เข้ามามากแล้ว เหลืออีกหลังเดียว!"
+            "ได้ความทรงจำ 3/4! กลิ่นนมอุ่นๆ กับควันเตาผิงลอยใกล้เข้ามามากแล้ว เหลืออีกหลังเดียว!"
         };
         string memMsg = stage - 1 < memories.Length ? memories[stage - 1] : "ถูกบ้านแล้ว!";
         state = GameState.Story;
-        ui.ShowMessage("น้องส้ม", "เหมียว~! เข้าถูกบ้านแล้ว (" + house.displayName + ")\n<color=#FFE07A>" + memMsg + "</color>", NextStage);
+        ui.ShowMessage("น้องส้ม", "เหมียว~! เข้าถูกบ้านแล้ว (" + house.displayName + ") <color=#9EFFA4>+350 คะแนน</color>\n<color=#FFE07A>" + memMsg + "</color>", NextStage);
     }
 
     // ฉากจบสุดอบอุ่นตอนน้องส้มกลับถึงบ้านแท้จริง
@@ -508,7 +694,7 @@ public class GameManager : MonoBehaviour
         Effects.instance.Confetti();
 
         ui.ShowMessage("น้องส้ม",
-            "เหมียว~! กลิ่นนมอุ่นๆ กับเตาผิงอันคุ้นเคย... นี่แหละบ้านของน้องส้ม!\nขอบคุณคุณลุงฮูกกับเพื่อนบ้านหมู่บ้านเมเปิ้ลทุกคนมากๆ เลยนะ!",
+            "เหมียว~! กลิ่นนมอุ่นๆ กับแสงไฟเตาผิงอันคุ้นเคย... นี่แหละบ้านของน้องส้ม!\nผ่านพ้นพายุยามสนธยาแล้ว ขอบคุณคุณลุงฮูกกับเพื่อนบ้านหมู่บ้านเมเปิ้ลทุกคนเลยนะ!",
             ShowWinOverlay);
     }
 
@@ -650,7 +836,7 @@ public class GameManager : MonoBehaviour
         {
             btnLabel = houseGuidedThisStage
                 ? "อัปเดตเส้นทาง [P]"
-                : "เข็มทิศนำทาง [P] (" + compassLeft + "/" + maxCompass + ")";
+                : "เข็มทิศ [P] (" + compassLeft + "/" + maxCompass + ")";
             activeStyle = houseGuidedThisStage || compassLeft > 0;
         }
         else
@@ -660,7 +846,7 @@ public class GameManager : MonoBehaviour
         }
 
         string pathStatus = currentPath.Count > 0
-            ? "Stack: " + currentPath.Count + " ก้าว\n[Space เดินตาม]"
+            ? "Stack: " + currentPath.Count + " ก้าว [Space]"
             : "";
         ui.SetPathUi(btnLabel, activeStyle, pathStatus);
     }
@@ -678,22 +864,38 @@ public class GameManager : MonoBehaviour
         return string.Join(" → ", items);
     }
 
+    public string CalculateRank()
+    {
+        if (score >= 4200 || (score >= 3800 && hp == maxHp)) return "S";
+        if (score >= 3000) return "A";
+        if (score >= 2200) return "B";
+        return "C";
+    }
+
     void ShowWinOverlay()
     {
-        // เก็บสถิติเวลาเร็วที่สุดไว้ในเครื่อง (PlayerPrefs)
-        float best = PlayerPrefs.GetFloat("bestTime", 0);
-        string record = "เวลา " + TimeText(playTime);
-        if (best == 0 || playTime < best)
+        string rank = CalculateRank();
+        string rankColor = rank == "S" ? "#FFE066" : (rank == "A" ? "#8FE8FF" : (rank == "B" ? "#9EFFA4" : "#FFB88C"));
+
+        int bestScore = PlayerPrefs.GetInt("bestScore", 0);
+        bool newHighScore = score > bestScore;
+        if (newHighScore)
+        {
+            PlayerPrefs.SetInt("bestScore", score);
+            PlayerPrefs.SetString("bestRank", rank);
+        }
+
+        float bestTime = PlayerPrefs.GetFloat("bestTime", 0);
+        if (bestTime == 0 || playTime < bestTime)
         {
             PlayerPrefs.SetFloat("bestTime", playTime);
-            PlayerPrefs.Save();
-            record += "  <color=#FFE07A>สถิติใหม่!</color>";
         }
-        else
-        {
-            record += "  (สถิติ " + TimeText(best) + ")";
-        }
-        ui.ShowOverlay("ยินดีต้อนรับกลับบ้าน!", "น้องส้มรวบรวมความทรงจำครบ 4 ชิ้น กลับสู่อ้อมกอดอันอบอุ่นแล้ว\n" + record, "เล่นอีกครั้ง", StartGame);
+        PlayerPrefs.Save();
+
+        string summary = "แรงก์ <size=42><color=" + rankColor + ">" + rank + "</color></size>   |   คะแนน <color=#FFE07A>" + score + "</color>"
+            + (newHighScore ? "  <color=#9EFFA4>(สถิติใหม่!)</color>" : "  (สูงสุด " + bestScore + ")")
+            + "\nเวลา " + TimeText(playTime) + "   |   โบนัสหัวใจเหลือ " + hp + "/" + maxHp + " (+" + (hp * 300) + ")";
+        ui.ShowOverlay("ยินดีต้อนรับกลับบ้าน!", summary, "เล่นอีกครั้ง", StartGame);
     }
 
     void GameOver(string reason, float delay)
@@ -702,7 +904,8 @@ public class GameManager : MonoBehaviour
         ClearPath();
         HideNpc();
         HideQuestObject();
-        StartCoroutine(ShowOverlayLater(delay, "เกมจบ", reason + "\nเริ่มออกเดินทางใหม่ ลำดับบ้านและมินิเควสจะถูกสุ่มใหม่", "เริ่มใหม่"));
+        SetHazardsCount(0);
+        StartCoroutine(ShowOverlayLater(delay, "เกมจบ", reason + "\nคะแนนสะสม: " + score + "  —  เริ่มใหม่ลำดับบ้านและมินิเควสจะถูกสุ่มใหม่", "เริ่มใหม่"));
     }
 
     IEnumerator ShowOverlayLater(float delay, string title, string text, string button)

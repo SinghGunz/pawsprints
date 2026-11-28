@@ -9,7 +9,7 @@ using UnityEngine.TextCore.LowLevel;
 using UnityEngine.Tilemaps;
 using UnityEngine.UI;
 
-// ตั้งค่า import ภาพ pixel art ใน Resources/Sprites ให้คมชัด (Point filter, 64 px ต่อช่อง)
+// ตั้งค่า import ภาพใน Resources/Sprites (Point filter สำหรับ pixel art, Bilinear สำหรับ glow/vignette/menu_bg)
 public class PixelSpriteImporter : AssetPostprocessor
 {
     void OnPreprocessTexture()
@@ -23,18 +23,28 @@ public class PixelSpriteImporter : AssetPostprocessor
         s.spriteMeshType = SpriteMeshType.FullRect;
         ti.SetTextureSettings(s);
         ti.spritePixelsPerUnit = 64;
-        ti.filterMode = FilterMode.Point;
+        bool smooth = assetPath.Contains("glow_") || assetPath.Contains("vignette") || assetPath.Contains("menu_bg");
+        ti.filterMode = smooth ? FilterMode.Bilinear : FilterMode.Point;
         ti.textureCompression = TextureImporterCompression.Uncompressed;
         ti.mipmapEnabled = false;
     }
 }
 
-// เครื่องมือสร้างฉากเริ่มต้น: หมู่บ้านเมเปิ้ล + เมนูหลักภาพเต็มจอ + แผงปรับเสียง + Build Windows / WebGL
+// เครื่องมือสร้างฉาก CatMathHouse 2.0 (HD-2D Twilight Mini-Maze Village + Storm Spirits + 3 Hearts + Timer + Rank)
 public static class SceneBuilder
 {
     const string ScenePath = "Assets/Scenes/Game.unity";
     const string MenuPath = "Assets/Scenes/Menu.unity";
     const string SpriteDir = "Assets/Resources/Sprites/";
+
+    // โทนสี HD-2D Twilight Plum & Warm Sunset Amber
+    static readonly Color BgTwilight = new Color(0.11f, 0.09f, 0.16f);
+    static readonly Color PanelDark = new Color(0.11f, 0.09f, 0.19f, 0.93f);
+    static readonly Color PanelSolid = new Color(0.08f, 0.06f, 0.15f, 0.98f);
+    static readonly Color BorderGold = new Color(0.96f, 0.74f, 0.36f, 0.92f);
+    static readonly Color AccentGold = new Color(1f, 0.87f, 0.44f);
+    static readonly Color AccentMint = new Color(0.62f, 0.96f, 0.86f);
+    static readonly Color ButtonAmber = new Color(0.97f, 0.67f, 0.28f);
 
     [MenuItem("CatMath/Import TMP Resources")]
     public static void ImportTMP()
@@ -61,9 +71,9 @@ public static class SceneBuilder
         cam.orthographicSize = 8.1f;
         cam.transform.position = new Vector3(8, 6.85f, -10);
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.13f, 0.34f, 0.25f);
+        cam.backgroundColor = BgTwilight;
 
-        // ---------- Tilemap หมู่บ้านเมเปิ้ล ----------
+        // ---------- Tilemap หมู่บ้านเมเปิ้ลยามสนธยา (HD-2D Twilight) ----------
         GameObject grid = new GameObject("Grid", typeof(Grid));
         grid.transform.position = new Vector3(-0.5f, -0.5f, 0);
         Tilemap ground = MakeTilemap(grid, "Ground", 0);
@@ -82,7 +92,7 @@ public static class SceneBuilder
         Tile flowerColor = MakeTile("flower_blue", false);
         Tile mushroom = MakeTile("mushroom", false);
 
-        System.Random rnd = new System.Random(19);
+        System.Random rnd = new System.Random(29);
         for (int x = 0; x < 17; x++)
         {
             for (int y = 0; y < 13; y++)
@@ -101,14 +111,14 @@ public static class SceneBuilder
                     else
                     {
                         int pick = rnd.Next(10);
-                        Tile t = pick < 2 ? treeSakura : (pick < 5 ? treeApple : tree);
+                        Tile t = pick < 3 ? treeSakura : (pick < 6 ? treeApple : tree);
                         trees.SetTile(cell, t);
                     }
                 }
             }
         }
 
-        // ---------- บ้าน 4 หลัง ----------
+        // ---------- บ้าน 4 หลัง + แสงโคมไฟอบอุ่นหน้าบ้าน ----------
         GameObject housesRoot = new GameObject("Houses");
         House red = MakeHouse(housesRoot, "บ้านหลังคาแดง", "house_red", 2, 8, 3, 3);
         House blue = MakeHouse(housesRoot, "บ้านหลังคาฟ้า", "house_blue", 12, 8, 3, 3);
@@ -116,51 +126,65 @@ public static class SceneBuilder
         House main = MakeHouse(housesRoot, "บ้านหลักสีม่วง", "house_main", 11, 2, 4, 4);
         main.isMainHouse = true;
 
-        // ---------- พร็อพตกแต่งหมู่บ้านให้มีชีวิตชีวาไม่โล่ง (จัดวางไม่ขวางทางเดิน/ประตู) ----------
+        // ---------- หมู่บ้านกึ่งเขาวงกต (Mini-Maze) — ปราศจากทางตัน และเว้นเส้นทางลาดตระเวน 3 ลูปครบถ้วน ----------
         GameObject propsRoot = new GameObject("VillageProps");
 
-        // พร็อพที่มี collider (Pathfinding จะเดินอ้อมให้อย่างสวยงาม)
-        PlaceSolidProp(propsRoot, "Sakura_North", "tree_sakura", 6, 10, 3);
-        PlaceSolidProp(propsRoot, "Bush_North", "bush", 7, 10, 2);
-        PlaceSolidProp(propsRoot, "Garden_North", "prop_garden", 8, 10, 2);
-        PlaceSolidProp(propsRoot, "Lamp_North", "prop_lamp", 9, 10, 3);
-        PlaceSolidProp(propsRoot, "Apple_North", "tree_apple", 10, 10, 3);
+        // 1) เกาะเขาวงกตทิศเหนือ (ภายในลูปวิญญาณพายุ #3: x 6..10, y 9..10 — มีซุ้มทางลัดตรงกลาง x=8)
+        PlaceSolidProp(propsRoot, "MapleCrimson_N1", "tree_sakura", 6, 10, 3);
+        PlaceSolidProp(propsRoot, "Hedge_N1", "hedge", 7, 10, 2);
+        PlaceSolidProp(propsRoot, "Hedge_N2", "hedge", 9, 10, 2);
+        PlaceSolidProp(propsRoot, "MapleGold_N2", "tree_apple", 10, 10, 3);
+        PlaceSolidProp(propsRoot, "Garden_N", "prop_garden", 7, 9, 2);
+        PlaceLampProp(propsRoot, "Lamp_North", 9, 9);
 
-        PlaceSolidProp(propsRoot, "Lamp_RedHouse", "prop_lamp", 1, 9, 3);
-        PlaceSolidProp(propsRoot, "Sign_Crossroad", "prop_sign", 5, 8, 3);
-        PlaceSolidProp(propsRoot, "Garden_BlueHouse", "prop_garden", 11, 8, 2);
-        PlaceSolidProp(propsRoot, "Sakura_East", "tree_sakura", 15, 9, 3);
-        PlaceSolidProp(propsRoot, "Lamp_MainHouse", "prop_lamp", 15, 4, 3);
-        PlaceSolidProp(propsRoot, "Bush_MainHouse", "bush", 15, 2, 2);
+        // 2) ป้ายบอกทางกลางลานสนธยา (ภายในลูปวิญญาณพายุ #1)
+        PlaceSolidProp(propsRoot, "Sign_Crossroad", "prop_sign", 6, 6, 3);
+
+        // 3) ตรอกทิศตะวันตก (ซุ้มพุ่มไม้-รั้วเชื่อมบ้านแดงกับกระท่อมฟาง เว้นประตู (3,7) และช่อง (3,5) โล่ง!)
+        PlaceSolidProp(propsRoot, "Hedge_West", "hedge", 2, 5, 2);
+        PlaceSolidProp(propsRoot, "Fence_West", "fence", 4, 5, 2);
+        PlaceLampProp(propsRoot, "Lamp_RedHouse", 1, 9);
+        PlaceLampProp(propsRoot, "Lamp_WestLane", 1, 6);
         PlaceSolidProp(propsRoot, "Rock_Pond", "rock", 1, 4, 2);
-        PlaceSolidProp(propsRoot, "Garden_Hut", "prop_garden", 6, 2, 2);
+
+        // 4) ตรอกทิศตะวันออก (รั้ว-พุ่มไม้หน้าบ้านฟ้า เว้นประตู (13,7) และช่อง (13,6) โล่ง!)
+        PlaceSolidProp(propsRoot, "Fence_East", "fence", 12, 6, 2);
+        PlaceSolidProp(propsRoot, "Hedge_East", "hedge", 14, 6, 2);
+        PlaceSolidProp(propsRoot, "MapleCrimson_E", "tree_sakura", 15, 9, 3);
+        PlaceLampProp(propsRoot, "Lamp_EastLane", 15, 7);
+        PlaceLampProp(propsRoot, "Lamp_MainHouse", 15, 3);
+        PlaceSolidProp(propsRoot, "Bush_MainHouse", "bush", 15, 2, 2);
+
+        // 5) เกาะสวนเขาวงกตทิศใต้ (ภายในลูปวิญญาณพายุ #2: x 6..9, y 2..3 — เว้นทางลัด (8,3))
+        PlaceSolidProp(propsRoot, "Hedge_S1", "hedge", 6, 3, 2);
+        PlaceSolidProp(propsRoot, "Fence_S1", "fence", 7, 3, 2);
+        PlaceSolidProp(propsRoot, "Hedge_S2", "hedge", 9, 3, 2);
+        PlaceSolidProp(propsRoot, "Garden_S", "prop_garden", 7, 2, 2);
+        PlaceLampProp(propsRoot, "Lamp_SouthGarden", 8, 2);
         PlaceSolidProp(propsRoot, "Rock_South", "rock", 9, 2, 2);
 
-        // ผ้าปูปิกนิกกลางลานหญ้า (ไม่มี collider แมวเดินผ่านได้)
-        MakeSprite("PicnicBlanket", "prop_picnic", new Vector3(7.5f, 3.8f, 0), 1, propsRoot.transform);
-
-        // ดอกไม้สีขาว, ดอกไม้สีพาสเทล และเห็ดจุดแดงกระจายทั่วหมู่บ้าน (ไม่มี collider)
+        // ดอกไม้ยามสนธยาและเห็ดเรืองแสง (ไม่มี collider แมวเดินผ่านได้)
         Vector2Int[] whiteFlowers = {
-            new Vector2Int(5, 11), new Vector2Int(11, 11), new Vector2Int(1, 7), new Vector2Int(6, 7),
-            new Vector2Int(10, 7), new Vector2Int(15, 7), new Vector2Int(5, 4), new Vector2Int(9, 4),
-            new Vector2Int(10, 3), new Vector2Int(15, 1)
+            new Vector2Int(1, 11), new Vector2Int(6, 11), new Vector2Int(10, 11), new Vector2Int(15, 11),
+            new Vector2Int(1, 7), new Vector2Int(4, 7), new Vector2Int(11, 7), new Vector2Int(15, 5),
+            new Vector2Int(6, 4), new Vector2Int(9, 4)
         };
         foreach (Vector2Int p in whiteFlowers) decor.SetTile(new Vector3Int(p.x, p.y, 0), flowerWhite);
 
         Vector2Int[] colorFlowers = {
-            new Vector2Int(1, 11), new Vector2Int(7, 11), new Vector2Int(9, 11), new Vector2Int(15, 11),
-            new Vector2Int(7, 8), new Vector2Int(9, 8), new Vector2Int(6, 5), new Vector2Int(10, 5),
-            new Vector2Int(5, 2), new Vector2Int(7, 2)
+            new Vector2Int(5, 11), new Vector2Int(8, 11), new Vector2Int(11, 11),
+            new Vector2Int(1, 8), new Vector2Int(8, 9), new Vector2Int(15, 8),
+            new Vector2Int(4, 1), new Vector2Int(6, 2), new Vector2Int(15, 1)
         };
         foreach (Vector2Int p in colorFlowers) decor.SetTile(new Vector3Int(p.x, p.y, 0), flowerColor);
 
         Vector2Int[] mushrooms = {
             new Vector2Int(1, 5), new Vector2Int(1, 1), new Vector2Int(15, 10),
-            new Vector2Int(8, 2), new Vector2Int(6, 9), new Vector2Int(15, 6)
+            new Vector2Int(15, 6), new Vector2Int(6, 9), new Vector2Int(8, 3)
         };
         foreach (Vector2Int p in mushrooms) decor.SetTile(new Vector3Int(p.x, p.y, 0), mushroom);
 
-        // ---------- ตัวละคร & วัตถุมินิเควส ----------
+        // ---------- ตัวละคร, แสงตะเกียงติดตัวแมว, NPC, มินิเควส ----------
         GameObject catStart = new GameObject("CatStart");
         catStart.transform.position = new Vector3(8, 6, 0);
 
@@ -171,6 +195,7 @@ public static class SceneBuilder
         cat.downSprites = new[] { Load("cat_down_0"), Load("cat_down_1") };
         cat.upSprites = new[] { Load("cat_up_0"), Load("cat_up_1") };
         cat.sideSprites = new[] { Load("cat_side_0"), Load("cat_side_1") };
+        AddGlow(catGo.transform, "glow_amber", 4, 1.4f, new Color(1f, 0.88f, 0.6f, 0.34f));
 
         GameObject npcGo = new GameObject("NPC_Owl");
         npcGo.transform.position = new Vector3(9, 6, 0);
@@ -190,7 +215,23 @@ public static class SceneBuilder
         questObj.body = MakeSprite("Body", "quest_key", new Vector3(5, 6, 0), 4, questGo.transform).transform;
         GameObject qBubble = MakeSprite("Bubble", "bubble", new Vector3(5, 6.85f, 0), 6, questObj.body);
         qBubble.AddComponent<Bob>().height = 0.08f;
+        AddGlow(questGo.transform, "glow_amber", 3, 1.15f, new Color(1f, 0.92f, 0.55f, 0.42f));
         questGo.SetActive(false);
+
+        // ---------- ศัตรูลาดตระเวน 3 ตัว (วิญญาณพายุ — Circular Queue<Vector2Int>) ----------
+        GameObject hazardsRoot = new GameObject("StormSpirits");
+        PatrolHazard h1 = MakeHazard(hazardsRoot, "StormSpirit_Central", 2.15f, new[]
+        {
+            new Vector2Int(5, 7), new Vector2Int(10, 7), new Vector2Int(10, 5), new Vector2Int(5, 5)
+        });
+        PatrolHazard h2 = MakeHazard(hazardsRoot, "StormSpirit_South", 2.35f, new[]
+        {
+            new Vector2Int(5, 1), new Vector2Int(10, 1), new Vector2Int(10, 4), new Vector2Int(5, 4)
+        });
+        PatrolHazard h3 = MakeHazard(hazardsRoot, "StormSpirit_North", 2.5f, new[]
+        {
+            new Vector2Int(5, 8), new Vector2Int(11, 8), new Vector2Int(11, 11), new Vector2Int(5, 11)
+        });
 
         // ปล่องไฟบ้านหลักมีควันลอยขึ้นฟ้า
         GameObject chimney = new GameObject("Chimney");
@@ -198,11 +239,13 @@ public static class SceneBuilder
         chimney.transform.localPosition = new Vector3(1.12f, 1.65f, 0);
         chimney.AddComponent<Chimney>();
 
-        // ผีเสื้อบินเล่นในหมู่บ้าน (6 ตัว)
-        for (int i = 0; i < 6; i++)
+        // หิ่งห้อยแสงทองยามสนธยา (8 ตัว)
+        for (int i = 0; i < 8; i++)
         {
-            GameObject bf = MakeSprite("Butterfly", "butterfly_0", new Vector3(rnd.Next(2, 15), rnd.Next(2, 11), 0), 8, null);
-            bf.AddComponent<Butterfly>().frames = new[] { Load("butterfly_0"), Load("butterfly_1") };
+            GameObject ff = MakeSprite("Firefly_" + i, "butterfly_0", new Vector3(rnd.Next(2, 15), rnd.Next(2, 11), 0), 8, null);
+            Butterfly b = ff.AddComponent<Butterfly>();
+            b.frames = new[] { Load("butterfly_0"), Load("butterfly_1") };
+            b.speed = 0.85f + (i % 3) * 0.25f;
         }
 
         // เอฟเฟกต์ + เสียง
@@ -228,12 +271,18 @@ public static class SceneBuilder
         gm.catStart = catStart.transform;
         gm.normalHouses = new[] { red, blue, hut };
         gm.mainHouse = main;
+        gm.hazards = new[] { h1, h2, h3 };
         gm.keySprite = Load("quest_key");
         gm.fishSprite = Load("quest_fish");
         gm.boxSprite = Load("quest_box");
         gm.pathDotSprite = Load("path_dot");
+
         cat.gm = gm;
+        questObj.gm = gm;
         ui.gm = gm;
+        h1.gm = gm;
+        h2.gm = gm;
+        h3.gm = gm;
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         BuildMenu(font);
@@ -246,13 +295,47 @@ public static class SceneBuilder
         Debug.Log("Scene saved: " + ScenePath);
     }
 
+    static PatrolHazard MakeHazard(GameObject parent, string name, float speed, Vector2Int[] waypoints)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent.transform);
+        go.transform.position = new Vector3(waypoints[0].x, waypoints[0].y, 0);
+        PatrolHazard ph = go.AddComponent<PatrolHazard>();
+        ph.speed = speed;
+        ph.waypoints = waypoints;
+        ph.frames = new[] { Load("enemy_0"), Load("enemy_1") };
+        ph.body = MakeSprite("Body", "enemy_0", go.transform.position, 5, go.transform).transform;
+        AddGlow(go.transform, "glow_purple", 4, 1.35f, new Color(0.72f, 0.36f, 1f, 0.55f));
+        go.SetActive(false);
+        return ph;
+    }
+
     static void PlaceSolidProp(GameObject parent, string name, string sprite, int x, int y, int order)
     {
         GameObject go = MakeSprite(name, sprite, new Vector3(x, y, 0), order, parent.transform);
         go.AddComponent<BoxCollider2D>().size = new Vector2(0.9f, 0.9f);
     }
 
-    // ---------- หน้าเมนูหลัก (Commercial Fullscreen Illustration + ปรับเสียง) ----------
+    static void PlaceLampProp(GameObject parent, string name, int x, int y)
+    {
+        GameObject go = MakeSprite(name, "prop_lamp", new Vector3(x, y, 0), 3, parent.transform);
+        go.AddComponent<BoxCollider2D>().size = new Vector2(0.9f, 0.9f);
+        AddGlow(go.transform, "glow_amber", 7, 1.85f, new Color(1f, 0.84f, 0.48f, 0.52f), new Vector3(0, 0.15f, 0));
+    }
+
+    static void AddGlow(Transform parent, string spriteName, int order, float scale, Color tint, Vector3 offset = default)
+    {
+        GameObject glow = new GameObject("Glow_" + spriteName);
+        glow.transform.SetParent(parent, false);
+        glow.transform.localPosition = offset;
+        glow.transform.localScale = Vector3.one * scale;
+        SpriteRenderer sr = glow.AddComponent<SpriteRenderer>();
+        sr.sprite = Load(spriteName);
+        sr.color = tint;
+        sr.sortingOrder = order;
+    }
+
+    // ---------- หน้าเมนูหลัก (HD-2D Twilight Fullscreen Illustration + ปรับเสียง + สถิติแรงก์) ----------
     static void BuildMenu(TMP_FontAsset font)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -260,7 +343,7 @@ public static class SceneBuilder
         Camera cam = Camera.main;
         cam.orthographic = true;
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.13f, 0.34f, 0.25f);
+        cam.backgroundColor = BgTwilight;
 
         uiFont = font;
         GameObject canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -273,37 +356,43 @@ public static class SceneBuilder
         new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
         MainMenu menu = canvasGo.AddComponent<MainMenu>();
 
-        // ภาพพื้นหลังเมนูหลักเต็มจอ (Cozy Pastel Pixel Art 1280x720)
+        // ภาพพื้นหลังเมนูหลักเต็มจอ (HD-2D Twilight Pixel Art 1280x720)
         Image bg = Panel(root, "MenuBackdrop", Color.white, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1280, 720)).GetComponent<Image>();
         bg.sprite = Load("menu_bg");
         bg.preserveAspect = false;
 
-        // ป้ายชื่อเกมสไตล์ Cozy Plaque (คอนทราสต์คมชัดอ่านง่ายบนท้องฟ้าพาสเทล)
-        RectTransform titleBox = Panel(root, "TitlePlaque", new Color(0.1f, 0.17f, 0.16f, 0.88f), new Vector2(0.5f, 0.5f), new Vector2(0, 212), new Vector2(720, 152));
+        // ป้ายชื่อเกมสไตล์ Twilight Gold Plaque
+        RectTransform titleBox = Panel(root, "TitlePlaque", new Color(0.11f, 0.08f, 0.2f, 0.88f), new Vector2(0.5f, 0.5f), new Vector2(0, 214), new Vector2(740, 152));
         Outline tbOut = titleBox.gameObject.AddComponent<Outline>();
-        tbOut.effectColor = new Color(1f, 0.86f, 0.45f);
+        tbOut.effectColor = BorderGold;
         tbOut.effectDistance = new Vector2(3, -3);
         titleBox.gameObject.AddComponent<Bob>().height = 6;
 
-        TMP_Text title = Label(titleBox, "TitleText", 76, TextAlignmentOptions.Center, new Vector2(0, 22), new Vector2(690, 96), new Color(1f, 0.9f, 0.46f), new Vector2(0.5f, 0.5f));
+        TMP_Text title = Label(titleBox, "TitleText", 76, TextAlignmentOptions.Center, new Vector2(0, 22), new Vector2(710, 96), AccentGold, new Vector2(0.5f, 0.5f));
         title.text = UIManager.FixThai("แมวเหมียวหาบ้าน");
 
-        TMP_Text sub = Label(titleBox, "SubText", 25, TextAlignmentOptions.Center, new Vector2(0, -44), new Vector2(680, 42), new Color(0.92f, 0.99f, 0.92f), new Vector2(0.5f, 0.5f));
-        sub.text = UIManager.FixThai("การผจญภัยของน้องส้มในหมู่บ้านเมเปิ้ล");
+        TMP_Text sub = Label(titleBox, "SubText", 24, TextAlignmentOptions.Center, new Vector2(0, -44), new Vector2(700, 42), new Color(0.96f, 0.92f, 0.99f), new Vector2(0.5f, 0.5f));
+        sub.text = UIManager.FixThai("ผจญภัยหมู่บ้านเมเปิ้ลยามสนธยา  •  HD-2D Edition");
 
-        // ปุ่มเมนูหลักตรงลานหญ้ากลางจอ
+        // ปุ่มเมนูหลักตรงกลางถนนหินยามสนธยา
         TMP_Text t;
-        menu.playButton = MakeButton(root, "PlayButton", new Vector2(0, 32), new Vector2(310, 70), new Vector2(0.5f, 0.5f), out t);
+        menu.playButton = MakeButton(root, "PlayButton", new Vector2(0, 34), new Vector2(316, 68), new Vector2(0.5f, 0.5f), out t);
         t.text = UIManager.FixThai("เริ่มออกเดินทาง");
-        menu.howToButton = MakeButton(root, "HowToButton", new Vector2(0, -52), new Vector2(310, 70), new Vector2(0.5f, 0.5f), out t);
+        menu.howToButton = MakeButton(root, "HowToButton", new Vector2(0, -48), new Vector2(316, 68), new Vector2(0.5f, 0.5f), out t);
         t.text = UIManager.FixThai("วิธีเล่น");
-        menu.quitButton = MakeButton(root, "QuitButton", new Vector2(0, -136), new Vector2(310, 70), new Vector2(0.5f, 0.5f), out t);
+        menu.quitButton = MakeButton(root, "QuitButton", new Vector2(0, -130), new Vector2(316, 68), new Vector2(0.5f, 0.5f), out t);
         t.text = UIManager.FixThai("ออกจากเกม");
 
-        menu.bestText = Label(root, "BestText", 24, TextAlignmentOptions.Center, new Vector2(0, -206), new Vector2(500, 38), new Color(0.11f, 0.17f, 0.16f), new Vector2(0.5f, 0.5f));
+        // ป้ายสถิติสูงสุด (ซ่อนอัตโนมัติถ้ายังไม่เคยเล่นจบ)
+        RectTransform bestBadge = Panel(root, "BestBadge", new Color(0.11f, 0.08f, 0.2f, 0.88f), new Vector2(0.5f, 0.5f), new Vector2(0, -210), new Vector2(620, 42));
+        Outline bbOut = bestBadge.gameObject.AddComponent<Outline>();
+        bbOut.effectColor = BorderGold;
+        bbOut.effectDistance = new Vector2(2, -2);
+        menu.bestBadge = bestBadge.gameObject;
+        menu.bestText = Label(bestBadge, "BestText", 21, TextAlignmentOptions.Center, Vector2.zero, new Vector2(600, 36), AccentGold, new Vector2(0.5f, 0.5f));
 
-        RectTransform footBox = Panel(root, "FooterPlaque", new Color(0.1f, 0.17f, 0.16f, 0.82f), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(390, 34));
-        TMP_Text foot = Label(footBox, "FooterText", 18, TextAlignmentOptions.Center, Vector2.zero, new Vector2(380, 30), new Color(0.92f, 0.98f, 0.92f), new Vector2(0.5f, 0.5f));
+        RectTransform footBox = Panel(root, "FooterPlaque", new Color(0.11f, 0.08f, 0.2f, 0.84f), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(410, 34));
+        TMP_Text foot = Label(footBox, "FooterText", 18, TextAlignmentOptions.Center, Vector2.zero, new Vector2(400, 30), new Color(0.95f, 0.92f, 0.99f), new Vector2(0.5f, 0.5f));
         foot.text = "GI262 Data Structure Final Project";
 
         // ปุ่มปรับเสียงมุมขวาบนหน้าเมนู
@@ -313,24 +402,25 @@ public static class SceneBuilder
         audioBtnLbl.text = UIManager.FixThai("เสียง");
         menu.audioPanel = MakeAudioPanel(root, audioBtn, audioBtnLbl);
 
-        // กล่องวิธีเล่น (ไม่เฉลยบ้านหลังสุดท้าย)
-        RectTransform how = Panel(root, "HowToPanel", new Color(0.11f, 0.17f, 0.16f, 0.97f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960, 580));
+        // กล่องวิธีเล่น (ครบทุกฟีเจอร์ 2.0 โดยไม่เฉลยบ้านหลังสุดท้าย!)
+        RectTransform how = Panel(root, "HowToPanel", PanelSolid, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(990, 600));
         Outline howOut = how.gameObject.AddComponent<Outline>();
-        howOut.effectColor = new Color(0.58f, 0.88f, 0.48f);
+        howOut.effectColor = BorderGold;
         howOut.effectDistance = new Vector2(3, -3);
         menu.howToPanel = how.gameObject;
-        TMP_Text howTitle = Label(how, "HowTitle", 46, TextAlignmentOptions.Center, new Vector2(0, -18), new Vector2(900, 64), new Color(1f, 0.88f, 0.48f), new Vector2(0.5f, 1));
+        TMP_Text howTitle = Label(how, "HowTitle", 44, TextAlignmentOptions.Center, new Vector2(0, -16), new Vector2(920, 58), AccentGold, new Vector2(0.5f, 1));
         howTitle.text = UIManager.FixThai("วิธีเล่น");
-        TMP_Text howText = Label(how, "HowText", 24, TextAlignmentOptions.TopLeft, new Vector2(46, -92), new Vector2(868, 360), Color.white, new Vector2(0, 1));
+        TMP_Text howText = Label(how, "HowText", 22, TextAlignmentOptions.TopLeft, new Vector2(44, -84), new Vector2(902, 405), Color.white, new Vector2(0, 1));
         howText.text = UIManager.FixThai(
-            "1. เดินไปคุยกับคุณลุงฮูก (กด E) แล้วตอบโจทย์คณิตศาสตร์\n" +
+            "1. เดินไปคุยกับคุณลุงฮูก (กด E) แล้วตอบโจทย์คณิตศาสตร์<color=#FFE07A>ให้ทันเวลา</color> (ตอบไวรับโบนัส + คอมโบ!)\n" +
             "2. ตอบถูกจะได้รับ \"ปริศนาคำใบ้\" ให้สังเกตลักษณะบ้านเป้าหมายด้วยตัวเอง\n" +
-            "3. ทำมินิเควสสุ่มในหมู่บ้าน (เก็บกุญแจผูกโบว์ / ปลาทูสด / เปิดกล่องคำใบ้เสริม)\n" +
-            "4. เดินไปยืนหน้าประตูบ้านตามคำใบ้แล้วกด E สะสมความทรงจำครบ 4 ชิ้นเพื่อกลับบ้าน!\n" +
-            "<color=#8FE8FF>นำทาง (Pathfinding):</color> กด P โชว์เส้นทาง Stack (มินิเควสฟรี, บ้านได้ 2 ครั้ง) แล้วกด Space เดินตามได้\n" +
-            "<color=#FF9088>หัวใจ 2 ดวง:</color> ตอบผิดหรือเข้าผิดบ้านลด 1 ดวง หัวใจหมด = เริ่มสุ่มใหม่\n\n" +
-            "<color=#FFE07A>ปุ่ม:</color>  WASD เดิน   E คุย/เก็บ/เข้า   1-4 ตอบ   P นำทาง   Space เดินตาม   M เสียง   Esc เมนู");
-        menu.closeHowToButton = MakeButton(how, "CloseButton", new Vector2(0, 26), new Vector2(260, 68), new Vector2(0.5f, 0), out t);
+            "3. ทำมินิเควสในหมู่บ้านเขาวงกต: เก็บกุญแจในเขตพายุ / ไล่จับปลาทูจอมซน / เปิดกล่องปริศนา (+1 หัวใจหรือโบนัส)\n" +
+            "4. เดินไปยืนหน้าประตูบ้านตามคำใบ้แล้วกด E เก็บความทรงจำครบ 4 ชิ้น เพื่อรับแรงก์ S / A / B / C!\n" +
+            "<color=#C996FF>วิญญาณพายุ (Queue):</color> ลาดตระเวนเป็นวงกลมและเพิ่มขึ้นตามด่าน — กด <color=#9EFFA4>Shift พุ่งตัว 2 ช่อง</color> ทะลุผ่านได้!\n" +
+            "<color=#8FE8FF>เข็มทิศนำทาง (Stack):</color> กด P โชว์เส้นทางอ้อมเขาวงกต (มินิเควสฟรี, บ้าน 2 ครั้ง) แล้วกด Space เดินตาม\n" +
+            "<color=#FF9088>หัวใจ 3 ดวง:</color> ตอบผิด หมดเวลา เข้าผิดบ้าน หรือโดนวิญญาณพายุชนลด 1 ดวง (หมด = สุ่มรอบใหม่)\n\n" +
+            "<color=#FFE07A>ปุ่ม:</color> WASD เดิน  Shift พุ่งหลบ  E คุย/เก็บ  1-4 ตอบ  P นำทาง  Space เดินตาม  M เสียง  Esc เมนู");
+        menu.closeHowToButton = MakeButton(how, "CloseButton", new Vector2(0, 22), new Vector2(260, 64), new Vector2(0.5f, 0), out t);
         t.text = UIManager.FixThai("ปิด  [Esc]");
         how.gameObject.AddComponent<UIPop>();
 
@@ -341,33 +431,31 @@ public static class SceneBuilder
         Debug.Log("Scene saved: " + MenuPath);
     }
 
-    // ---------- แผงตั้งค่าเสียง (ใช้ร่วมกันทั้งหน้าเมนูและในเกม) ----------
+    // ---------- แผงตั้งค่าเสียง (โทน Twilight Plum & Amber) ----------
     static AudioPanel MakeAudioPanel(Transform root, Button toggleBtn, TMP_Text toggleLbl)
     {
         AudioPanel ap = root.gameObject.AddComponent<AudioPanel>();
         ap.toggleButton = toggleBtn;
         ap.toggleButtonText = toggleLbl;
 
-        RectTransform p = Panel(root, "AudioSettingsPanel", new Color(0.11f, 0.17f, 0.16f, 0.97f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560, 340));
+        RectTransform p = Panel(root, "AudioSettingsPanel", PanelSolid, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560, 340));
         Outline pOut = p.gameObject.AddComponent<Outline>();
-        pOut.effectColor = new Color(0.58f, 0.88f, 0.48f);
+        pOut.effectColor = BorderGold;
         pOut.effectDistance = new Vector2(3, -3);
         ap.panel = p.gameObject;
 
-        TMP_Text title = Label(p, "AudioTitle", 38, TextAlignmentOptions.Center, new Vector2(0, -16), new Vector2(520, 50), new Color(1f, 0.88f, 0.48f), new Vector2(0.5f, 1));
+        TMP_Text title = Label(p, "AudioTitle", 38, TextAlignmentOptions.Center, new Vector2(0, -16), new Vector2(520, 50), AccentGold, new Vector2(0.5f, 1));
         title.text = UIManager.FixThai("ตั้งค่าเสียง");
 
-        // แถบปรับเสียง BGM
         TMP_Text bgmLbl = Label(p, "BgmLabel", 23, TextAlignmentOptions.MidlineLeft, new Vector2(34, -92), new Vector2(200, 36), Color.white, new Vector2(0, 1));
         bgmLbl.text = UIManager.FixThai("เพลงพื้นหลัง");
         ap.bgmSlider = MakeSlider(p, "BgmSlider", new Vector2(210, -96), new Vector2(240, 28), new Vector2(0, 1));
-        ap.bgmValueText = Label(p, "BgmVal", 22, TextAlignmentOptions.MidlineRight, new Vector2(-34, -92), new Vector2(72, 36), new Color(1f, 0.88f, 0.48f), new Vector2(1, 1));
+        ap.bgmValueText = Label(p, "BgmVal", 22, TextAlignmentOptions.MidlineRight, new Vector2(-34, -92), new Vector2(72, 36), AccentGold, new Vector2(1, 1));
 
-        // แถบปรับเสียง SFX
         TMP_Text sfxLbl = Label(p, "SfxLabel", 23, TextAlignmentOptions.MidlineLeft, new Vector2(34, -158), new Vector2(200, 36), Color.white, new Vector2(0, 1));
         sfxLbl.text = UIManager.FixThai("เสียงเอฟเฟกต์");
         ap.sfxSlider = MakeSlider(p, "SfxSlider", new Vector2(210, -162), new Vector2(240, 28), new Vector2(0, 1));
-        ap.sfxValueText = Label(p, "SfxVal", 22, TextAlignmentOptions.MidlineRight, new Vector2(-34, -158), new Vector2(72, 36), new Color(1f, 0.88f, 0.48f), new Vector2(1, 1));
+        ap.sfxValueText = Label(p, "SfxVal", 22, TextAlignmentOptions.MidlineRight, new Vector2(-34, -158), new Vector2(72, 36), AccentGold, new Vector2(1, 1));
 
         TMP_Text mt, ct;
         ap.muteButton = MakeButton(p, "MuteButton", new Vector2(-120, 28), new Vector2(236, 58), new Vector2(0.5f, 0), out mt);
@@ -390,10 +478,8 @@ public static class SceneBuilder
         RectTransform rt = go.GetComponent<RectTransform>();
         Place(rt, anchor, pos, size);
 
-        // Track background
-        RectTransform bg = Panel(go.transform, "Background", new Color(0.22f, 0.32f, 0.3f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size.x, 10));
+        Panel(go.transform, "Background", new Color(0.24f, 0.2f, 0.34f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size.x, 10));
 
-        // Fill area
         GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
         fillArea.transform.SetParent(go.transform, false);
         RectTransform faRt = fillArea.GetComponent<RectTransform>();
@@ -404,13 +490,12 @@ public static class SceneBuilder
 
         Image fillImg = new GameObject("Fill", typeof(Image)).GetComponent<Image>();
         fillImg.transform.SetParent(fillArea.transform, false);
-        fillImg.color = new Color(0.98f, 0.72f, 0.32f);
+        fillImg.color = ButtonAmber;
         RectTransform fRt = fillImg.rectTransform;
         fRt.anchorMin = Vector2.zero;
         fRt.anchorMax = Vector2.one;
         fRt.sizeDelta = Vector2.zero;
 
-        // Handle area
         GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
         handleArea.transform.SetParent(go.transform, false);
         RectTransform haRt = handleArea.GetComponent<RectTransform>();
@@ -423,7 +508,7 @@ public static class SceneBuilder
         handleImg.transform.SetParent(handleArea.transform, false);
         handleImg.color = new Color(1f, 0.96f, 0.88f);
         Outline hOut = handleImg.gameObject.AddComponent<Outline>();
-        hOut.effectColor = new Color(0.11f, 0.12f, 0.17f);
+        hOut.effectColor = new Color(0.11f, 0.08f, 0.18f);
         hOut.effectDistance = new Vector2(2, -2);
         RectTransform hRt = handleImg.rectTransform;
         hRt.sizeDelta = new Vector2(22, 26);
@@ -475,10 +560,16 @@ public static class SceneBuilder
     }
 
     // ---------- helpers ----------
+    // ถนนหินหมู่บ้านยามสนธยา เชื่อม 4 บ้าน ลานกลาง และทางลาดตระเวนอย่างสวยงาม
     static bool IsPath(int x, int y)
     {
-        if ((y == 6 || y == 1) && x >= 3 && x <= 13) return true;
+        if (y == 6 && x >= 3 && x <= 13) return true;
+        if (y == 1 && x >= 3 && x <= 13) return true;
+        if (y == 8 && x >= 5 && x <= 11) return true;
         if (x == 3 && y >= 1 && y <= 7) return true;
+        if (x == 5 && y >= 1 && y <= 11) return true;
+        if (x == 10 && y >= 1 && y <= 8) return true;
+        if (x == 8 && y >= 6 && y <= 10) return true;
         return x == 13 && y == 7;
     }
 
@@ -529,6 +620,9 @@ public static class SceneBuilder
         door.transform.SetParent(go.transform);
         door.transform.position = new Vector3(x + w / 2, y - 1, 0);
         house.door = door.transform;
+
+        // แสงอุ่นๆ จากหน้าต่าง/ประตูบ้านสาดลงบนพื้นยามสนธยา
+        AddGlow(door.transform, "glow_amber", 1, 2.0f, new Color(1f, 0.78f, 0.42f, 0.28f), new Vector3(0, 0.35f, 0));
         return house;
     }
 
@@ -565,7 +659,7 @@ public static class SceneBuilder
         return font;
     }
 
-    // ---------- UI ในฉากเกม ----------
+    // ---------- UI ในฉากเกม (HD-2D Twilight Theme + 3 Hearts + Score + Dash + Question Timer) ----------
     static TMP_FontAsset uiFont;
 
     static UIManager MakeUI(TMP_FontAsset font)
@@ -580,66 +674,83 @@ public static class SceneBuilder
         Transform root = canvasGo.transform;
         new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
 
+        // ขอบเงาสนธยา HD-2D Vignette (อยู่หลัง HUD/Dialog และไม่รับคลิก)
+        Image vig = Panel(root, "TwilightVignette", new Color(1f, 1f, 1f, 0.72f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1280, 720)).GetComponent<Image>();
+        vig.sprite = Load("vignette");
+        vig.preserveAspect = false;
+        vig.raycastTarget = false;
+        RectTransform vigRt = vig.rectTransform;
+        vigRt.anchorMin = Vector2.zero;
+        vigRt.anchorMax = Vector2.one;
+        vigRt.sizeDelta = Vector2.zero;
+
         UIManager ui = canvasGo.AddComponent<UIManager>();
         ui.heartFull = Load("heart_full");
         ui.heartEmpty = Load("heart_empty");
 
-        // แผงด้านซ้ายบน: ความทรงจำ + หัวใจ 2 ดวง + คิวภารกิจ (Queue) + ปริศนาคำใบ้ (Dictionary)
-        RectTransform hud = Panel(root, "HUD", new Color(0.1f, 0.17f, 0.16f, 0.9f), new Vector2(0, 1), new Vector2(16, -6), new Vector2(688, 102));
+        // แผงด้านซ้ายบน: ความทรงจำ + หัวใจ 3 ดวง + คิวภารกิจ (Queue) + ปริศนาคำใบ้ (Dictionary) + คะแนน/คอมโบ
+        RectTransform hud = Panel(root, "HUD", PanelDark, new Vector2(0, 1), new Vector2(14, -6), new Vector2(704, 108));
         Outline hudOut = hud.gameObject.AddComponent<Outline>();
-        hudOut.effectColor = new Color(0.52f, 0.84f, 0.48f, 0.88f);
+        hudOut.effectColor = BorderGold;
         hudOut.effectDistance = new Vector2(2, -2);
-        ui.stageText = Label(hud, "StageText", 22, TextAlignmentOptions.TopLeft, new Vector2(14, -7), new Vector2(190, 32), new Color(1f, 0.88f, 0.45f), new Vector2(0, 1));
-        ui.heartIcons = new Image[2];
-        for (int i = 0; i < 2; i++)
+
+        ui.stageText = Label(hud, "StageText", 21, TextAlignmentOptions.TopLeft, new Vector2(12, -8), new Vector2(162, 30), AccentGold, new Vector2(0, 1));
+        ui.heartIcons = new Image[3];
+        for (int i = 0; i < 3; i++)
         {
             Image hImg = new GameObject("Heart" + (i + 1), typeof(Image)).GetComponent<Image>();
             hImg.transform.SetParent(hud, false);
             hImg.sprite = ui.heartFull;
             hImg.preserveAspect = true;
-            Place(hImg.rectTransform, new Vector2(0, 1), new Vector2(204 + i * 36, -7), new Vector2(30, 28));
+            Place(hImg.rectTransform, new Vector2(0, 1), new Vector2(174 + i * 32, -8), new Vector2(28, 26));
             ui.heartIcons[i] = hImg;
         }
-        ui.queueText = Label(hud, "QueueText", 18, TextAlignmentOptions.TopLeft, new Vector2(284, -9), new Vector2(392, 30), new Color(0.66f, 0.94f, 0.98f), new Vector2(0, 1));
-        ui.clueText = Label(hud, "ClueText", 18, TextAlignmentOptions.TopLeft, new Vector2(14, -41), new Vector2(660, 56), new Color(1f, 0.92f, 0.62f), new Vector2(0, 1));
+        ui.queueText = Label(hud, "QueueText", 17, TextAlignmentOptions.TopLeft, new Vector2(274, -10), new Vector2(420, 28), AccentMint, new Vector2(0, 1));
+        ui.clueText = Label(hud, "ClueText", 17, TextAlignmentOptions.TopLeft, new Vector2(12, -40), new Vector2(492, 62), new Color(1f, 0.93f, 0.68f), new Vector2(0, 1));
+        ui.scoreText = Label(hud, "ScoreText", 20, TextAlignmentOptions.BottomRight, new Vector2(-14, 10), new Vector2(188, 52), AccentGold, new Vector2(1, 0));
 
-        // แผงด้านขวาบน: ปุ่มควบคุม + ปุ่มเข็มทิศ Pathfinding (Stack) + ปุ่มปรับเสียง + เวลา
-        RectTransform rightHud = Panel(root, "RightHUD", new Color(0.1f, 0.17f, 0.16f, 0.9f), new Vector2(1, 1), new Vector2(-16, -6), new Vector2(544, 102));
+        // แผงด้านขวาบน: ปุ่มควบคุม + เข็มทิศ Pathfinding (Stack) + เสียง + เวลา + สถานะสกิล Dash [Shift]
+        RectTransform rightHud = Panel(root, "RightHUD", PanelDark, new Vector2(1, 1), new Vector2(-14, -6), new Vector2(536, 108));
         Outline rOut = rightHud.gameObject.AddComponent<Outline>();
-        rOut.effectColor = new Color(0.52f, 0.84f, 0.48f, 0.88f);
+        rOut.effectColor = BorderGold;
         rOut.effectDistance = new Vector2(2, -2);
-        TMP_Text helpLbl = Label(rightHud, "HelpText", 16, TextAlignmentOptions.TopLeft, new Vector2(12, -8), new Vector2(520, 26), new Color(0.94f, 0.98f, 0.94f, 0.92f), new Vector2(0, 1));
-        helpLbl.text = UIManager.FixThai("WASD เดิน  E คุย/เก็บ/เข้า  P นำทาง  Space เดินตาม  M เสียง  Esc เมนู");
+
+        TMP_Text helpLbl = Label(rightHud, "HelpText", 15, TextAlignmentOptions.TopLeft, new Vector2(12, -7), new Vector2(514, 24), new Color(0.95f, 0.93f, 1f, 0.92f), new Vector2(0, 1));
+        helpLbl.text = UIManager.FixThai("WASD เดิน  Shift พุ่งหลบ  E คุย/เก็บ  P นำทาง  Space เดินตาม  M เสียง");
 
         TMP_Text pt;
-        ui.pathButton = MakeButton(rightHud, "PathButton", new Vector2(12, -42), new Vector2(214, 44), new Vector2(0, 1), out pt);
-        pt.fontSize = 18;
+        ui.pathButton = MakeButton(rightHud, "PathButton", new Vector2(12, -35), new Vector2(196, 40), new Vector2(0, 1), out pt);
+        pt.fontSize = 17;
         ui.pathButtonText = pt;
 
-        ui.pathStatusText = Label(rightHud, "PathStatus", 16, TextAlignmentOptions.MidlineLeft, new Vector2(232, -40), new Vector2(132, 48), new Color(1f, 0.88f, 0.48f), new Vector2(0, 1));
+        ui.pathStatusText = Label(rightHud, "PathStatus", 15, TextAlignmentOptions.MidlineLeft, new Vector2(214, -35), new Vector2(150, 40), AccentGold, new Vector2(0, 1));
 
         TMP_Text audioLbl;
-        Button audioBtn = MakeButton(rightHud, "AudioButton", new Vector2(368, -42), new Vector2(84, 44), new Vector2(0, 1), out audioLbl);
-        audioLbl.fontSize = 18;
+        Button audioBtn = MakeButton(rightHud, "AudioButton", new Vector2(368, -35), new Vector2(76, 40), new Vector2(0, 1), out audioLbl);
+        audioLbl.fontSize = 17;
         audioLbl.text = UIManager.FixThai("เสียง");
 
-        ui.timeText = Label(rightHud, "TimeText", 22, TextAlignmentOptions.MidlineRight, new Vector2(-12, -42), new Vector2(78, 44), new Color(1f, 0.88f, 0.45f), new Vector2(1, 1));
+        ui.timeText = Label(rightHud, "TimeText", 20, TextAlignmentOptions.MidlineRight, new Vector2(-12, -35), new Vector2(78, 40), AccentGold, new Vector2(1, 1));
 
-        // แถบ Toast มีพื้นหลังเข้มคมชัด อ่านง่ายเหนือยอดไม้
-        RectTransform toastBox = Panel(root, "ToastPanel", new Color(0.1f, 0.17f, 0.16f, 0.92f), new Vector2(0.5f, 1), new Vector2(0, -114), new Vector2(780, 44));
+        ui.dashText = Label(rightHud, "DashText", 16, TextAlignmentOptions.MidlineLeft, new Vector2(12, -80), new Vector2(280, 24), new Color(0.62f, 1f, 0.72f), new Vector2(0, 1));
+        TMP_Text subHint = Label(rightHud, "SubHint", 15, TextAlignmentOptions.MidlineRight, new Vector2(-12, -80), new Vector2(226, 24), new Color(0.84f, 0.78f, 0.96f, 0.88f), new Vector2(1, 1));
+        subHint.text = UIManager.FixThai("Esc เมนู  |  3 หัวใจ");
+
+        // แถบ Toast มีพื้นหลังเข้มคมชัด อ่านง่ายเหนือยอดไม้สนธยา
+        RectTransform toastBox = Panel(root, "ToastPanel", new Color(0.11f, 0.09f, 0.19f, 0.94f), new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(820, 42));
         Outline toastOut = toastBox.gameObject.AddComponent<Outline>();
-        toastOut.effectColor = new Color(1f, 0.88f, 0.48f, 0.9f);
+        toastOut.effectColor = BorderGold;
         toastOut.effectDistance = new Vector2(2, -2);
         toastBox.gameObject.AddComponent<UIPop>().duration = 0.18f;
         ui.toastPanel = toastBox.gameObject;
-        ui.toastText = Label(toastBox, "ToastText", 22, TextAlignmentOptions.Center, Vector2.zero, new Vector2(760, 40), Color.white, new Vector2(0.5f, 0.5f));
+        ui.toastText = Label(toastBox, "ToastText", 21, TextAlignmentOptions.Center, Vector2.zero, new Vector2(800, 38), Color.white, new Vector2(0.5f, 0.5f));
         ui.toastText.text = "";
         toastBox.gameObject.SetActive(false);
 
-        // กล่องบทสนทนาสไตล์ภาพที่ 3 + Portrait ใหญ่ 3 ตัวละคร (น้องส้ม / คุณลุงฮูก / กล่องปริศนา)
-        RectTransform dlg = Panel(root, "DialogPanel", new Color(0.11f, 0.17f, 0.16f, 0.96f), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(1180, 255));
+        // กล่องบทสนทนา HD-2D Twilight + Portrait 3 ตัวละคร + แถบจับเวลาตอบโจทย์!
+        RectTransform dlg = Panel(root, "DialogPanel", new Color(0.11f, 0.09f, 0.19f, 0.97f), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1180, 264));
         Outline dlgOut = dlg.gameObject.AddComponent<Outline>();
-        dlgOut.effectColor = new Color(0.58f, 0.88f, 0.48f);
+        dlgOut.effectColor = BorderGold;
         dlgOut.effectDistance = new Vector2(3, -3);
         ui.dialogPanel = dlg.gameObject;
 
@@ -647,50 +758,74 @@ public static class SceneBuilder
         portrait.transform.SetParent(dlg, false);
         portrait.sprite = Load("portrait_owl");
         portrait.preserveAspect = true;
-        Place(portrait.rectTransform, new Vector2(0, 1), new Vector2(18, -14), new Vector2(174, 174));
+        Place(portrait.rectTransform, new Vector2(0, 1), new Vector2(18, -16), new Vector2(174, 174));
         ui.portraitImage = portrait;
         ui.catPortrait = Load("portrait_cat");
         ui.owlPortrait = Load("portrait_owl");
         ui.boxPortrait = Load("portrait_box");
 
-        RectTransform nameTag = Panel(dlg, "NameTag", new Color(0.07f, 0.11f, 0.12f, 1f), new Vector2(0, 1), new Vector2(204, 18), new Vector2(240, 40));
+        RectTransform nameTag = Panel(dlg, "NameTag", new Color(0.07f, 0.05f, 0.14f, 1f), new Vector2(0, 1), new Vector2(204, 18), new Vector2(240, 40));
         Outline ntOut = nameTag.gameObject.AddComponent<Outline>();
-        ntOut.effectColor = new Color(0.58f, 0.88f, 0.48f);
+        ntOut.effectColor = BorderGold;
         ntOut.effectDistance = new Vector2(2, -2);
-        ui.nameText = Label(nameTag, "NameText", 24, TextAlignmentOptions.Center, Vector2.zero, new Vector2(230, 36), new Color(1f, 0.88f, 0.48f), new Vector2(0.5f, 0.5f));
+        ui.nameText = Label(nameTag, "NameText", 24, TextAlignmentOptions.Center, Vector2.zero, new Vector2(230, 36), AccentGold, new Vector2(0.5f, 0.5f));
 
-        ui.bodyText = Label(dlg, "BodyText", 27, TextAlignmentOptions.TopLeft, new Vector2(204, -34), new Vector2(944, 138), Color.white, new Vector2(0, 1));
-        ui.hintText = Label(dlg, "HintText", 20, TextAlignmentOptions.BottomRight, new Vector2(-20, 10), new Vector2(500, 30), new Color(0.8f, 0.95f, 0.82f, 0.78f), new Vector2(1, 0));
+        // แถบจับเวลาถอยหลัง (แสดงเฉพาะตอนตอบโจทย์คณิต — ข้อความเวลาอยู่ซ้ายแท่งสีทอง อ่านคมชัด 100%)
+        GameObject timerRoot = new GameObject("TimerBarRoot", typeof(RectTransform));
+        timerRoot.transform.SetParent(dlg, false);
+        Place(timerRoot.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(-24, -12), new Vector2(430, 30));
+        ui.timerBarRoot = timerRoot;
+
+        ui.timerBarText = Label(timerRoot.transform, "TimerText", 20, TextAlignmentOptions.MidlineRight, new Vector2(0, 0), new Vector2(118, 30), AccentGold, new Vector2(0, 0.5f));
+
+        RectTransform timerBg = Panel(timerRoot.transform, "TimerTrack", new Color(0.06f, 0.04f, 0.12f, 0.96f), new Vector2(1, 0.5f), new Vector2(0, 0), new Vector2(300, 24));
+        Outline tmOut = timerBg.gameObject.AddComponent<Outline>();
+        tmOut.effectColor = BorderGold;
+        tmOut.effectDistance = new Vector2(2, -2);
+
+        Image fillImg = new GameObject("TimerFill", typeof(Image)).GetComponent<Image>();
+        fillImg.transform.SetParent(timerBg, false);
+        fillImg.color = new Color(0.98f, 0.78f, 0.32f);
+        RectTransform tfRt = fillImg.rectTransform;
+        tfRt.anchorMin = Vector2.zero;
+        tfRt.anchorMax = Vector2.one;
+        tfRt.offsetMin = new Vector2(2, 2);
+        tfRt.offsetMax = new Vector2(-2, -2);
+        ui.timerBarFill = fillImg;
+        timerRoot.SetActive(false);
+
+        ui.bodyText = Label(dlg, "BodyText", 26, TextAlignmentOptions.TopLeft, new Vector2(204, -44), new Vector2(944, 132), Color.white, new Vector2(0, 1));
+        ui.hintText = Label(dlg, "HintText", 19, TextAlignmentOptions.BottomRight, new Vector2(-20, 8), new Vector2(520, 28), new Color(0.9f, 0.84f, 0.98f, 0.82f), new Vector2(1, 0));
         ui.choiceButtons = new Button[4];
         ui.choiceTexts = new TMP_Text[4];
         for (int i = 0; i < 4; i++)
         {
             TMP_Text t;
-            ui.choiceButtons[i] = MakeButton(dlg, "Choice" + (i + 1), new Vector2(204 + i * 228, 28), new Vector2(210, 60), new Vector2(0, 0), out t);
-            ui.choiceButtons[i].gameObject.AddComponent<UIPop>().delay = 0.15f + i * 0.07f;
+            ui.choiceButtons[i] = MakeButton(dlg, "Choice" + (i + 1), new Vector2(204 + i * 228, 30), new Vector2(210, 58), new Vector2(0, 0), out t);
+            ui.choiceButtons[i].gameObject.AddComponent<UIPop>().delay = 0.12f + i * 0.06f;
             ui.choiceTexts[i] = t;
         }
         dlg.gameObject.AddComponent<UIPop>().duration = 0.2f;
         dlg.gameObject.SetActive(false);
 
-        // หน้าจอแพ้ / ชนะ
-        RectTransform ov = Panel(root, "OverlayPanel", new Color(0.06f, 0.1f, 0.1f, 0.88f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 4000));
+        // หน้าจอแพ้ / ชนะ (พร้อมแรงก์ S / A / B / C และคะแนนรวม)
+        RectTransform ov = Panel(root, "OverlayPanel", new Color(0.07f, 0.05f, 0.13f, 0.9f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 4000));
         ui.overlayPanel = ov.gameObject;
-        ui.overlayTitle = Label(ov, "TitleText", 68, TextAlignmentOptions.Center, new Vector2(0, 120), new Vector2(1200, 120), new Color(1f, 0.88f, 0.48f), new Vector2(0.5f, 0.5f));
+        ui.overlayTitle = Label(ov, "TitleText", 68, TextAlignmentOptions.Center, new Vector2(0, 132), new Vector2(1200, 120), AccentGold, new Vector2(0.5f, 0.5f));
         ui.overlayTitle.outlineWidth = 0.25f;
         ui.overlayTitle.outlineColor = Color.black;
         ui.overlayTitle.gameObject.AddComponent<UIPop>().duration = 0.35f;
-        ui.overlayText = Label(ov, "InfoText", 29, TextAlignmentOptions.Center, new Vector2(0, -10), new Vector2(1100, 140), Color.white, new Vector2(0.5f, 0.5f));
+        ui.overlayText = Label(ov, "InfoText", 28, TextAlignmentOptions.Center, new Vector2(0, -6), new Vector2(1100, 155), Color.white, new Vector2(0.5f, 0.5f));
         TMP_Text bt;
-        ui.overlayButton = MakeButton(ov, "StartButton", new Vector2(0, -150), new Vector2(320, 76), new Vector2(0.5f, 0.5f), out bt);
+        ui.overlayButton = MakeButton(ov, "StartButton", new Vector2(0, -150), new Vector2(320, 74), new Vector2(0.5f, 0.5f), out bt);
         ui.overlayButtonText = bt;
-        ui.menuButton = MakeButton(ov, "MenuButton", new Vector2(0, -245), new Vector2(320, 76), new Vector2(0.5f, 0.5f), out bt);
+        ui.menuButton = MakeButton(ov, "MenuButton", new Vector2(0, -242), new Vector2(320, 74), new Vector2(0.5f, 0.5f), out bt);
         bt.text = UIManager.FixThai("กลับเมนูหลัก  [Esc]");
 
         // แผงปรับเสียงอยู่เหนือ Dialog/Overlay เพื่อปรับได้ทุกเมื่อ
         ui.audioPanel = MakeAudioPanel(root, audioBtn, audioLbl);
 
-        // จอแดงแว้บตอนผิด กับจอดำตอนเปลี่ยนฉาก (อยู่บนสุด)
+        // จอแว้บตอนโดนศัตรู/ตอบผิด กับจอดำตอนเปลี่ยนฉาก (อยู่บนสุด)
         ui.flashImage = Panel(root, "Flash", new Color(1, 0.2f, 0.2f, 0), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 4000)).GetComponent<Image>();
         ui.flashImage.raycastTarget = false;
         Panel(root, "Fader", Color.black, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 4000)).gameObject.AddComponent<Fader>();
@@ -731,16 +866,16 @@ public static class SceneBuilder
 
     static Button MakeButton(Transform parent, string name, Vector2 pos, Vector2 size, Vector2 anchor, out TMP_Text label)
     {
-        RectTransform img = Panel(parent, name, new Color(0.98f, 0.68f, 0.32f), anchor, pos, size);
+        RectTransform img = Panel(parent, name, ButtonAmber, anchor, pos, size);
         Outline bOut = img.gameObject.AddComponent<Outline>();
-        bOut.effectColor = new Color(0.11f, 0.12f, 0.17f);
+        bOut.effectColor = new Color(0.11f, 0.08f, 0.18f);
         bOut.effectDistance = new Vector2(2, -2);
         Button b = img.gameObject.AddComponent<Button>();
         img.gameObject.AddComponent<ButtonBounce>();
         ColorBlock colors = b.colors;
-        colors.highlightedColor = new Color(1f, 0.87f, 0.58f);
+        colors.highlightedColor = new Color(1f, 0.87f, 0.54f);
         b.colors = colors;
-        label = Label(img, "Text", 28, TextAlignmentOptions.Center, Vector2.zero, size, new Color(0.16f, 0.1f, 0.06f), new Vector2(0.5f, 0.5f));
+        label = Label(img, "Text", 28, TextAlignmentOptions.Center, Vector2.zero, size, new Color(0.16f, 0.09f, 0.06f), new Vector2(0.5f, 0.5f));
         return b;
     }
 }
