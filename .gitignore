@@ -16,3 +16,14 @@ gi262-2025-workshop-main/
 
 # Local v1 backup folder
 Backup_v1_CozyMaple/
+
+# Local builds and presentation materials
+/Build_Windows.zip
+/Build_WebGL.zip
+/Docs/ItchIO_Page.md
+/Docs/Presentation_Guide.md
+/Docs/TEAM_HANDOFF.md
+/Docs/Video_Demo_Script.md
+/Docs/pawsprints_Code_Crops.zip
+/Docs/*.pptx
+/tools/make_slides.py
