@@ -1,11 +1,11 @@
-# ข้อความสำหรับวางบนหน้า itch.io (พร้อมก๊อปวาง — CatMathHouse 2.0)
+# ข้อความสำหรับวางบนหน้า itch.io (พร้อมก๊อปวาง — pawsprints 2.0)
 
 > เติมเฉพาะส่วนที่อยู่ใน `[...]` (ชื่อ-นามสกุล, รหัสนักศึกษา, Section, และลิงก์ YouTube) แล้วอัปโหลดไฟล์ `Build_WebGL.zip` (ติ๊ก "This file will be played in the browser") + `Build_Windows.zip` + แนบภาพ `Docs/ClassDiagram.png` และภาพสกรีนช็อต 5 ภาพใน `Docs/itch_screens/`
 
 ---
 
 ## ชื่อเกม (Title)
-**แมวเหมียวหาบ้าน 2.0 (CatMathHouse — HD-2D Twilight Edition) | GI262 Data Structure**
+**pawsprints 2.0 (HD-2D Twilight Edition) | GI262 Data Structure**
 
 ## คำโปรยสั้น (Short description)
 เกม 2D HD-2D Twilight Pixel Art พาน้องส้มพุ่งหลบวิญญาณพายุ ตอบโจทย์เลขจับเวลา ไล่จับปลาทูจอมซน ตีความปริศนาคำใบ้ และใช้ Pathfinding (Stack + BFS) ฝ่าเขาวงกตกลับบ้าน!
@@ -15,7 +15,7 @@
 ## รายละเอียดบนหน้าเกม (Description — ก๊อปวางได้เลย)
 
 ### เกี่ยวกับเกม (About the Game)
-**แมวเหมียวหาบ้าน 2.0 (CatMathHouse — HD-2D Twilight Edition)** เป็นเกมผจญภัย 2D Top-down Pixel Art ยามสนธยา พัฒนาด้วย Unity 6 สำหรับวิชา **GI262 Data Structure**  
+**pawsprints 2.0 (HD-2D Twilight Edition)** เป็นเกมผจญภัย 2D Top-down Pixel Art ยามสนธยา พัฒนาด้วย Unity 6 สำหรับวิชา **GI262 Data Structure**  
 เมื่อพายุยามเย็นพัด **"น้องส้ม"** หลงทางเข้ามาในหมู่บ้านเมเปิ้ล พร้อมกับ **วิญญาณพายุ** ที่ลอยลาดตระเวนไปทั่ว **"คุณลุงฮูก"** จึงช่วยน้องส้มสะสม **ความทรงจำ 4 ชิ้น** จากบ้านทั้ง 4 หลังก่อนฟ้าจะมืดสนิท (สุ่มลำดับ 3 หลังแรกไม่ซ้ำเดิม และปิดท้ายด้วยบ้านที่แท้จริงของน้องส้มเสมอ):
 
 1. **ตอบโจทย์คณิตจับเวลา + คอมโบ:** กด `E` คุยกับคุณลุงฮูกแล้วตอบโจทย์ให้ทันเวลา (`15 วิ → 12 วิ → 10 วิ`) ยิ่งตอบไวและต่อเนื่องยิ่งได้คะแนนโบนัสคอมโบ!

@@ -2,7 +2,7 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 
-// บอทเทสต์ CatMathHouse 2.0 ทำงานเมื่อเปิดเกมแบบ:  CatMathHouse.exe -autoplay <โฟลเดอร์เก็บภาพ>
+// บอทเทสต์ pawsprints 2.0 ทำงานเมื่อเปิดเกมแบบ:  pawsprints.exe -autoplay <โฟลเดอร์เก็บภาพ>
 // ทดสอบครบทุกฟีเจอร์: เมนู HD-2D Twilight, บทนำ, โจทย์จับเวลา + คอมโบ, วิญญาณพายุ Queue (1->2->3 ตัว),
 // สกิล Dash [Shift] + i-frames, ปลาทูหนี/กล่องฟื้นพลัง, Pathfinding Stack อ้อมเขาวงกต, แรงก์ S-C, และหัวใจ 3 ดวง
 public class AutoPlay : MonoBehaviour

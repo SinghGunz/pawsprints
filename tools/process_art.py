@@ -1,6 +1,6 @@
 """Extract & pixel-clean HD-2D Twilight Pixel Art sprites from generated plates -> 64 px/tile.
 
-CatMathHouse 2.0 — HD-2D Twilight Edition (Eastward / Sea of Stars golden-hour palette):
+pawsprints 2.0 — HD-2D Twilight Edition (Eastward / Sea of Stars golden-hour palette):
 - Flood-fill white background removal (preserves white interiors like cat paws, stucco wall, speech bubble)
 - JPEG fringe cleanup around crisp dark plum outlines
 - Nearest/box fitting into exact 64px/tile Unity sprite grids + twilight indigo drop shadows

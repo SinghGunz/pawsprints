@@ -1,4 +1,4 @@
-"""Generate cozy pastel 32px/tile pixel-art sprites for CatMathHouse.
+"""Generate cozy pastel 32px/tile pixel-art sprites for pawsprints 2.0.
 
 Art direction inspired by cozy Nintendo / indie top-down pixel art:
 - Crisp deep-ink (#1B1F2B) pixel outlines on every entity & prop

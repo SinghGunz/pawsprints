@@ -1,4 +1,4 @@
-# แมวเหมียวหาบ้าน 2.0 (CatMathHouse — HD-2D Twilight Edition)
+# pawsprints 2.0 (HD-2D Twilight Edition)
 
 เกม 2D HD-2D Twilight Pixel Art มุมมอง Top-down วิชา **GI262 Data Structure** (Unity `6000.6.8f1`)
 
@@ -6,11 +6,13 @@
 | โฟลเดอร์ | รายละเอียด |
 |---|---|
 | `CatMathHouse/` | **โปรเจกต์ Unity หลัก** (`Menu.unity`, `Game.unity`, โค้ด C#, HD-2D Twilight Sprites, เสียง, ฟอนต์ไทยฝังสำหรับ WebGL) |
-| `Build/` & `Build_Windows.zip` | ตัวเกม Windows x64 (`CatMathHouse.exe`) |
+| `Build/` & `Build_Windows.zip` | ตัวเกม Windows x64 (`pawsprints.exe`) |
 | `Build_WebGL/` & `Build_WebGL.zip` | ตัวเกม WebGL 16:9 สำหรับอัปโหลดเล่นบนเว็บ **itch.io** ทันที |
 | `Docs/` | `ClassDiagram.drawio`, `ClassDiagram.png`, ภาพหน้าจอ (`itch_screens/`), คู่มือพรีเซนต์ 4 คน (`Presentation_Guide.md`), เทมเพลตหน้า itch.io (`ItchIO_Page.md`), สคริปต์คลิปเดโม (`Video_Demo_Script.md`) |
 | `tools/` | สคริปต์ Python แยกภาพ pixel art (`process_art.py`), สร้างเสียง (`make_sounds.py`), แพตช์ WebGL (`patch_webgl.py`), และ Class Diagram (`make_diagram.py`) |
 | `Backup_v1_CozyMaple/` | แบ็คอัพเวอร์ชัน 1 (Cozy Maple Village — มีในเครื่องและใน Git branch `backup/v1-cozy-maple` / tag `v1-cozy-maple-backup`) |
+
+[ดาวน์โหลด pawsprints v1 (Cozy Maple Village)](https://github.com/SinghGunz/CatMathHouse/archive/refs/heads/codex/pawsprints-v1.zip)
 
 ## วิธีเล่น
 เปิดเกมมาเจอ **หน้าเมนูหลัก HD-2D Twilight**: เริ่มออกเดินทาง / วิธีเล่น / ตั้งค่าเสียง / ออกจากเกม (พร้อมป้ายแสดงแรงก์และคะแนนสูงสุด)
@@ -59,4 +61,4 @@
 - ทดสอบโจทย์ 8,000 ข้อ: **CatMath > Test Math Questions**
 - Build Windows: **CatMath > Build Windows**
 - Build WebGL: **CatMath > Build WebGL**
-- ทดสอบบอทครบทุกฟีเจอร์: `Build/CatMathHouse.exe -autoplay Docs/screens`
+- ทดสอบบอทครบทุกฟีเจอร์: `Build/pawsprints.exe -autoplay Docs/screens`

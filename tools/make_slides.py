@@ -1,10 +1,10 @@
-"""Generate CatMathHouse 2.0 Final Presentation Slide Deck (.pptx) — GI262 Data Structure.
+"""Generate pawsprints 2.0 Final Presentation Slide Deck (.pptx) — GI262 Data Structure.
 
 Design:
 - Widescreen 16:9 (13.333 x 7.5 in) matching HD-2D Twilight Pixel RPG art direction
 - Deep twilight plum background (#161228), slate-plum cards (#231C3E), carved gold borders (#E5B454)
 - Thai-native crisp typography (Leelawadee UI), generous padding, zero clutter
-- Embeds real CatMathHouse 2.0 screenshots (Docs/itch_screens/) & Docs/ClassDiagram.png
+- Embeds real pawsprints 2.0 screenshots (Docs/itch_screens/) & Docs/ClassDiagram.png
 - Includes plain-Thai speaker notes for all 4 non-coder teammates in every slide's Notes pane!
 
 Usage: python tools/make_slides.py <project_root> <out.pptx>
@@ -150,7 +150,7 @@ def add_header(slide, title, subtitle, speaker_tag=None, page_num=None):
     # Thin horizontal rule
     add_rect(slide, 0.55, 1.18, 12.23, 0.025, BORDER_PLUM, None, rounded=False)
     if page_num is not None:
-        add_text(slide, 0.55, 7.08, 6.0, 0.3, "CatMathHouse 2.0  •  GI262 Data Structure Final Project", size=11, color=MUTED)
+        add_text(slide, 0.55, 7.08, 6.0, 0.3, "pawsprints 2.0  •  GI262 Data Structure Final Project", size=11, color=MUTED)
         add_text(slide, 11.7, 7.08, 1.08, 0.3, f"{page_num} / 8", size=11.5, color=GOLD, bold=True, align=PP_ALIGN.RIGHT)
 
 
@@ -160,6 +160,7 @@ def set_notes(slide, notes_text):
 
 def build_deck(root_dir, out_pptx):
     prs = Presentation()
+    prs.core_properties.title = "pawsprints 2.0"
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
     blank = prs.slide_layouts[6]
@@ -184,8 +185,8 @@ def build_deck(root_dir, out_pptx):
     add_rect(sl, 0.6, 0.55, 4.75, 0.42, CARD_ALT, BORDER_GOLD, border_pt=1.5)
     add_text(sl, 0.6, 0.55, 4.75, 0.42, "GI262 DATA STRUCTURE  •  FINAL PROJECT", size=13, color=GOLD, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
-    add_text(sl, 0.6, 1.18, 5.7, 1.05, "แมวเหมียวหาบ้าน 2.0", size=44, color=GOLD, bold=True)
-    add_text(sl, 0.6, 2.15, 5.6, 0.72, "CatMathHouse — หมู่บ้านเมเปิ้ลยามสนธยา\nเกม 2D Pixel RPG ที่ขับเคลื่อนด้วยโครงสร้างข้อมูลจริง", size=17, color=CREAM)
+    add_text(sl, 0.6, 1.18, 5.7, 1.05, "pawsprints 2.0", size=44, color=GOLD, bold=True)
+    add_text(sl, 0.6, 2.15, 5.6, 0.72, "หมู่บ้านเมเปิ้ลยามสนธยา\nเกม 2D Pixel RPG ที่ขับเคลื่อนด้วยโครงสร้างข้อมูลจริง", size=17, color=CREAM)
 
     # 4 Data Structure highlight pills
     pills = [("Queue", MINT), ("Dictionary", GOLD), ("Stack", SKY), ("HashSet", LILAC)]
@@ -210,7 +211,7 @@ def build_deck(root_dir, out_pptx):
 
     set_notes(sl,
         "【ผู้พูด: คนที่ 1 — ~20 วินาที】\n"
-        "สวัสดีครับ/ค่ะ อาจารย์และเพื่อนๆ กลุ่มของพวกเราทำเกม 'แมวเหมียวหาบ้าน 2.0 (CatMathHouse)' "
+        "สวัสดีครับ/ค่ะ อาจารย์และเพื่อนๆ กลุ่มของพวกเราทำเกม 'pawsprints 2.0' "
         "เป็นเกม 2D Pixel RPG พัฒนาด้วย Unity 6 รองรับทั้งบนเว็บ (WebGL) และ Windows ครับ\n"
         "เป้าหมายของเกมคือใช้โครงสร้างข้อมูล 4 ชนิด ได้แก่ Queue, Dictionary, Stack และ HashSet มาขับเคลื่อนระบบการเล่นจริงทั้งหมดครับ"
     )
@@ -502,7 +503,7 @@ def build_deck(root_dir, out_pptx):
 
     set_notes(sl,
         "【ทั้งกลุ่ม — ~20 วินาที】\n"
-        "ทั้งหมดนี้คือโครงสร้างและผลงานของเกม 'แมวเหมียวหาบ้าน 2.0' ครับ/ค่ะ "
+        "ทั้งหมดนี้คือโครงสร้างและผลงานของเกม 'pawsprints 2.0' ครับ/ค่ะ "
         "ตอนนี้พวกเราพร้อมเปิด Demo ตัวเกมจริงบน WebGL ให้อาจารย์และเพื่อนๆ ชม และยินดีตอบทุกคำถามครับ ขอบคุณครับ/ค่ะ!"
     )
 
