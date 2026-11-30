@@ -1,4 +1,4 @@
-# แมวเหมียวหาบ้าน (CatMathHouse)
+# pawsprints
 
 เกม 2D Pixel Art มุมมอง Top-down วิชา **GI262 Data Structure** (Unity `6000.6.8f1`)
 
@@ -6,7 +6,7 @@
 | โฟลเดอร์ | รายละเอียด |
 |---|---|
 | `CatMathHouse/` | **โปรเจกต์ Unity หลัก** (`Menu.unity`, `Game.unity`, โค้ด C#, Sprites, เสียง, ฟอนต์ไทยฝังสำหรับ WebGL) |
-| `Build/` & `Build_Windows.zip` | ตัวเกม Windows x64 (`CatMathHouse.exe`) |
+| `Build/` & `Build_Windows.zip` | ตัวเกม Windows x64 (`pawsprints.exe`) |
 | `Build_WebGL/` & `Build_WebGL.zip` | ตัวเกม WebGL สำหรับอัปโหลดเล่นบนเว็บ **itch.io** ทันที |
 | `Docs/` | `ClassDiagram.drawio`, `ClassDiagram.png`, ภาพหน้าจอ (`itch_screens/`, `screens/`), คู่มือพรีเซนต์ 4 คน (`Presentation_Guide.md`), เทมเพลตหน้า itch.io (`ItchIO_Page.md`), สคริปต์คลิปเดโม (`Video_Demo_Script.md`) |
 | `tools/` | สคริปต์ Python สร้างภาพ pixel art (`make_sprites.py`), เสียง (`make_sounds.py`), และ Class Diagram (`make_diagram.py`) |
@@ -54,4 +54,4 @@
 - ทดสอบโจทย์ 8,000 ข้อ: **CatMath > Test Math Questions**
 - Build Windows: **CatMath > Build Windows**
 - Build WebGL: **CatMath > Build WebGL**
-- ทดสอบบอทครบทุกฟีเจอร์: `Build/CatMathHouse.exe -autoplay Docs/screens`
+- ทดสอบบอทครบทุกฟีเจอร์: `Build/pawsprints.exe -autoplay Docs/screens`

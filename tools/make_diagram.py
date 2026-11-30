@@ -1,4 +1,4 @@
-"""Class diagram for CatMathHouse -> draw.io file + PNG (for slides & itch.io).
+"""Class diagram for pawsprints -> draw.io file + PNG (for slides & itch.io).
 
 Usage: python make_diagram.py <out.drawio> <out.png>
 """
@@ -204,7 +204,7 @@ def drawio(path):
         )
         nid += 1
     xml = (
-        '<mxfile host="app.diagrams.net"><diagram name="CatMathHouse"><mxGraphModel grid="1" gridSize="10"><root>'
+        '<mxfile host="app.diagrams.net"><diagram name="pawsprints"><mxGraphModel grid="1" gridSize="10"><root>'
         '<mxCell id="0"/><mxCell id="1" parent="0"/>' + "".join(cells) + '</root></mxGraphModel></diagram></mxfile>'
     )
     with open(path, "w", encoding="utf8") as fp:

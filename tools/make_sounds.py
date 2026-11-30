@@ -1,4 +1,4 @@
-"""Generate warm, cozy, gentle music-box / flute-style BGM & soft SFX for CatMathHouse.
+"""Generate warm, cozy, gentle music-box / flute-style BGM & soft SFX for pawsprints.
 
 Uses soft sine/triangle harmonics with gentle ADSR envelopes (no harsh piercing square waves).
 Usage: python make_sounds.py <out_dir>

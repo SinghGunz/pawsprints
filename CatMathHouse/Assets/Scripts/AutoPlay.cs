@@ -2,7 +2,7 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 
-// บอทเทสต์ ทำงานเฉพาะตอนเปิดเกมแบบ:  CatMathHouse.exe -autoplay <โฟลเดอร์เก็บภาพ>
+// บอทเทสต์ ทำงานเฉพาะตอนเปิดเกมแบบ:  pawsprints.exe -autoplay <โฟลเดอร์เก็บภาพ>
 // ทดสอบครบทุกฟีเจอร์: เมนู, บทนำสตอรี่, คำใบ้ Dictionary, มินิเควส Queue, Pathfinding Stack + เดินตาม,
 // ฉากจบสตอรี่, หัวใจ 2 ดวง, การสุ่มบ้านไม่ซ้ำรอบเดิม, แล้วเขียน PASS/FAIL ลง log
 public class AutoPlay : MonoBehaviour

@@ -32,6 +32,7 @@ public class PixelSpriteImporter : AssetPostprocessor
 // เครื่องมือสร้างฉากเริ่มต้น: หมู่บ้านเมเปิ้ล + เมนูหลักภาพเต็มจอ + แผงปรับเสียง + Build Windows / WebGL
 public static class SceneBuilder
 {
+    const string ProductName = "pawsprints";
     const string ScenePath = "Assets/Scenes/Game.unity";
     const string MenuPath = "Assets/Scenes/Menu.unity";
     const string SpriteDir = "Assets/Resources/Sprites/";
@@ -238,7 +239,7 @@ public static class SceneBuilder
         EditorSceneManager.SaveScene(scene, ScenePath);
         BuildMenu(font);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MenuPath, true), new EditorBuildSettingsScene(ScenePath, true) };
-        PlayerSettings.productName = "CatMathHouse";
+        PlayerSettings.productName = ProductName;
         PlayerSettings.defaultScreenWidth = 1280;
         PlayerSettings.defaultScreenHeight = 720;
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
@@ -286,7 +287,7 @@ public static class SceneBuilder
         titleBox.gameObject.AddComponent<Bob>().height = 6;
 
         TMP_Text title = Label(titleBox, "TitleText", 76, TextAlignmentOptions.Center, new Vector2(0, 22), new Vector2(690, 96), new Color(1f, 0.9f, 0.46f), new Vector2(0.5f, 0.5f));
-        title.text = UIManager.FixThai("แมวเหมียวหาบ้าน");
+        title.text = ProductName;
 
         TMP_Text sub = Label(titleBox, "SubText", 25, TextAlignmentOptions.Center, new Vector2(0, -44), new Vector2(680, 42), new Color(0.92f, 0.99f, 0.92f), new Vector2(0.5f, 0.5f));
         sub.text = UIManager.FixThai("การผจญภัยของน้องส้มในหมู่บ้านเมเปิ้ล");
@@ -439,7 +440,7 @@ public static class SceneBuilder
     [MenuItem("CatMath/Build Windows")]
     public static void BuildWindows()
     {
-        var report = BuildPipeline.BuildPlayer(new[] { MenuPath, ScenePath }, "../Build/CatMathHouse.exe", BuildTarget.StandaloneWindows64, BuildOptions.None);
+        var report = BuildPipeline.BuildPlayer(new[] { MenuPath, ScenePath }, $"../Build/{ProductName}.exe", BuildTarget.StandaloneWindows64, BuildOptions.None);
         Debug.Log("Windows build result: " + report.summary.result);
         if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
     }
