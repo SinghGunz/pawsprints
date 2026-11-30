@@ -9,12 +9,10 @@ CatMathHouse/.vs/
 *.sln
 *.log
 
-# ไม่ได้ใช้ / ของอาจารย์ / ไฟล์ zip สำหรับอัปโหลด itch.io
+# ไม่ได้ใช้ / ของอาจารย์
 CatMathStarter/
 gi262-2025-workshop-main/
 *.docx
-Build_Windows.zip
-Build_WebGL.zip
 
 # Local v1 backup folder
 Backup_v1_CozyMaple/

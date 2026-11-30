@@ -2,6 +2,12 @@
 
 เกม 2D HD-2D Twilight Pixel Art มุมมอง Top-down วิชา **GI262 Data Structure** (Unity `6000.6.8f1`)
 
+## เริ่มทำงานต่อ
+
+- [คู่มือส่งต่องานให้ทีม](Docs/TEAM_HANDOFF.md) รวมวิธีเปิดโปรเจกต์ ไฟล์ส่งงาน และรายการที่ทีมต้องเติม
+- [เล่นบน itch.io](https://singhgunz.itch.io/pawsprints) หรือ [ดาวน์โหลดตัวเกม Windows](Build_Windows.zip)
+- [สไลด์พร้อมโน้ตพูดและภาพแคปจาก Notepad++](Docs/pawsprints_Code_Presentation.pptx) และ [ZIP ภาพโค้ดกับภาพเกม](Docs/pawsprints_Code_Crops.zip)
+
 ## โฟลเดอร์สำคัญ
 | โฟลเดอร์ | รายละเอียด |
 |---|---|
@@ -10,9 +16,11 @@
 | `Build_WebGL/` & `Build_WebGL.zip` | ตัวเกม WebGL 16:9 สำหรับอัปโหลดเล่นบนเว็บ **itch.io** ทันที |
 | `Docs/` | `ClassDiagram.drawio`, `ClassDiagram.png`, ภาพหน้าจอ (`itch_screens/`), คู่มือพรีเซนต์ 4 คน (`Presentation_Guide.md`), เทมเพลตหน้า itch.io (`ItchIO_Page.md`), สคริปต์คลิปเดโม (`Video_Demo_Script.md`) |
 | `tools/` | สคริปต์ Python แยกภาพ pixel art (`process_art.py`), สร้างเสียง (`make_sounds.py`), แพตช์ WebGL (`patch_webgl.py`), และ Class Diagram (`make_diagram.py`) |
-| `Backup_v1_CozyMaple/` | แบ็คอัพเวอร์ชัน 1 (Cozy Maple Village — มีในเครื่องและใน Git branch `backup/v1-cozy-maple` / tag `v1-cozy-maple-backup`) |
 
-[ดาวน์โหลด pawsprints v1 (Cozy Maple Village)](https://github.com/SinghGunz/CatMathHouse/archive/refs/heads/codex/pawsprints-v1.zip)
+### รุ่นสำหรับเทียบหรืออัดคลิป
+
+- [รุ่นแรกสุดที่บันทึกใน Git](https://github.com/SinghGunz/CatMathHouse/archive/186b6396933b7a169e48ba9be3a7664806826452.zip) มีสถิติเวลาที่ดีที่สุดและแพ้ทันทีเมื่อตอบผิดหรือเข้าผิดบ้าน
+- [pawsprints v1 Cozy Maple Village](https://github.com/SinghGunz/CatMathHouse/archive/d563052fbf14609587b8dcc12261bf79ab8cf4fb.zip) มีหัวใจ 2 ดวงและไฟล์ `Build/pawsprints.exe` สำหรับอัดคลิป
 
 ## วิธีเล่น
 เปิดเกมมาเจอ **หน้าเมนูหลัก HD-2D Twilight**: เริ่มออกเดินทาง / วิธีเล่น / ตั้งค่าเสียง / ออกจากเกม (พร้อมป้ายแสดงแรงก์และคะแนนสูงสุด)
